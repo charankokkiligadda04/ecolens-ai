@@ -122,7 +122,9 @@ def _classification_schema_instructions(lang: str) -> str:
 }}
 Rules:
 - Use ONLY these 5 categories: biodegradable, recyclable, hazardous, electronic, residual.
+- Order `items` with the MOST prominent/largest waste item or group FIRST.
 - Check contamination carefully (e.g., greasy pizza box base != recyclable; clean lid = recyclable).
+- Give material-appropriate disposal steps ONLY — NEVER tell users to "rinse" food scraps, bread, vegetables, paper, batteries, or e-waste (rinsing is only for cleanable recyclable containers like plastic bottles, cans, and glass jars).
 - For e-waste/batteries/bulbs/chargers/PCBs, ALWAYS set is_ewaste=true and include a strong safety_warning.
 - If image is blurry, too dark, or shows no identifiable waste item, set needs_retake=true with a helpful retake_message and items=[]."""
 
@@ -143,9 +145,13 @@ class WasteService:
 
         # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image!)
         detect_prompt = (
-            "Inspect this image carefully. Identify every distinct waste or household item visible "
-            "(even unusual/unseen items), its material, physical condition (clean, wet, greasy, broken, "
-            "swollen, rusted), and whether the photo is too blurry/dark/empty to identify waste.\n"
+            "Inspect this image carefully. Identify the MOST prominent waste/household items visible "
+            "(even unusual/unseen items), ORDERED from largest/most dominant in the photo to smallest. "
+            "If the photo shows a large mixed pile of similar items (e.g., many vegetables, fruits, and bread), "
+            "group them accurately (e.g., 'Mixed vegetables (peppers, eggplants, cabbage, tomatoes, spring onions)', "
+            "'Fruits', 'Bread and bakery scraps') rather than letting one minor item dominate.\n"
+            "Also record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted), "
+            "and whether the photo is too blurry/dark/empty to identify waste.\n"
             'Return ONLY JSON: {"needs_retake": bool, "retake_message": str|null, '
             '"detected": [{"item_name": str, "material": str, "condition": str}]}'
         )
