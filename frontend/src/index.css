@@ -23,7 +23,7 @@
 
 @layer components {
   .eco-card {
-    @apply bg-white/80 backdrop-blur-xl border border-white/90 rounded-[1.75rem] shadow-glass ring-1 ring-emerald-950/[0.045] transition-all duration-300;
+    @apply bg-white/85 backdrop-blur-2xl border border-white/95 rounded-[1.75rem] shadow-glass ring-1 ring-emerald-950/[0.05] transition-all duration-300;
   }
 
   .eco-card-hover {

@@ -49,9 +49,13 @@ app = FastAPI(
 )
 
 # CORS (PPT Slide 35 — update FRONTEND_URL on Render to deployed Vercel domain)
+_is_local_dev = all(
+    ("localhost" in o or "127.0.0.1" in o) for o in settings.cors_origins
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if _is_local_dev else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

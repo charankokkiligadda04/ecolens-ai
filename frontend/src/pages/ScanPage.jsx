@@ -319,15 +319,29 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
         <ResultCard result={lastResult} onAskChat={onAskChat} />
       </div>
 
-      {/* Rich 5-Bin Bento Legend Strip */}
-      <section className="mx-auto max-w-4xl">
+      {/* Rich 5-Bin Visual Showcase + Bento Strip */}
+      <section className="mx-auto max-w-4xl space-y-3.5">
+        <div className="eco-card overflow-hidden p-2 sm:p-3">
+          <div className="relative overflow-hidden rounded-[1.35rem] bg-[#eef6f2]">
+            <img
+              src="/images/eco-bins-banner.jpg"
+              alt="Five color-coded waste segregation bins: biodegradable, recyclable, electronic, hazardous, and residual"
+              className="mx-auto max-h-64 w-full object-cover object-center transition-transform duration-700 hover:scale-[1.02] sm:max-h-72"
+            />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#eef6f2]/85 to-transparent" />
+            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/85 px-4 py-1 text-[11px] font-bold text-emerald-950 shadow-sm backdrop-blur ring-1 ring-emerald-950/5">
+              5 Smart Bins • Biodegradable • Recyclable • E-Waste • Hazardous • Residual
+            </p>
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {Object.entries(CATEGORY_STYLES).map(([key, st]) => {
             const Icon = BIN_ICONS[key] || Trash2;
             return (
               <div
                 key={key}
-                className={`group rounded-3xl border ${st.border} bg-white/80 p-3.5 text-center shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:shadow-glass`}
+                className={`group rounded-3xl border ${st.border} bg-white/85 p-3.5 text-center shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-glass`}
               >
                 <span
                   className={`mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl ${st.bg} ${st.text} transition-transform duration-300 group-hover:scale-110`}
