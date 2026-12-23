@@ -55,6 +55,20 @@ function ConfidenceRing({ value, color, label }) {
   );
 }
 
+function localizeSourceLabel(src, t) {
+  const path = String(src?.source || "").toLowerCase();
+  if (path.includes("plastic")) return t.guide_plastic_title;
+  if (path.includes("paper")) return t.guide_paper_title;
+  if (path.includes("metal")) return t.guide_metal_title;
+  if (path.includes("glass")) return t.guide_glass_title;
+  if (path.includes("organic")) return t.guide_organic_title;
+  if (path.includes("ewaste") || path.includes("hazardous")) return t.guide_electronic_title;
+  if (path.includes("compost")) return t.subCompost;
+  if (path.includes("reuse")) return t.subReuse;
+  if (path.includes("categories")) return t.trustRag;
+  return src?.section || t.subGuides;
+}
+
 export function ResultCard({ result, onAskChat }) {
   const { t } = useLanguage();
   if (!result) return null;
@@ -100,7 +114,8 @@ export function ResultCard({ result, onAskChat }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <CategoryBadge category={item.category} size="lg" />
                       <span className="eco-pill border border-slate-200 bg-white text-slate-600 capitalize">
-                        {item.material}
+                        {t[`mat_${String(item.material || "").toLowerCase().replace(/[^a-z]/g, "")}`] ||
+                          item.material}
                       </span>
                       {item.is_ewaste && (
                         <span className="eco-pill bg-amber-100 text-amber-900 ring-1 ring-amber-300/60">
@@ -208,7 +223,7 @@ export function ResultCard({ result, onAskChat }) {
                         className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
                       >
                         <BookOpen className="h-3 w-3 text-emerald-600" />
-                        {src.section}
+                        {localizeSourceLabel(src, t)}
                       </span>
                     ))}
                   </div>

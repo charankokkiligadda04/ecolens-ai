@@ -133,7 +133,8 @@ export const api = {
     }),
 
   listGuides: () => request("/api/guides"),
-  getGuide: (material) => request(`/api/guides/${encodeURIComponent(material)}`),
+  getGuide: (material, lang = "en") =>
+    request(`/api/guides/${encodeURIComponent(material)}?lang=${encodeURIComponent(lang)}`),
 
   generateComposting: ({ waste_types, living_space, language }) =>
     request("/api/composting", {

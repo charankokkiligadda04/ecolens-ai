@@ -63,7 +63,7 @@ export function InsightsPage({ onAskChat }) {
     ? Object.entries(summary.category_counts || {})
         .filter(([, value]) => value > 0)
         .map(([key, value]) => ({
-          name: CATEGORY_STYLES[key]?.label || key,
+          name: t[`cat_${key}`] || CATEGORY_STYLES[key]?.label || key,
           value,
           color: CATEGORY_STYLES[key]?.color || "#64748B",
         }))

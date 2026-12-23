@@ -257,6 +257,20 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
     }
   };
 
+  const sourceLabel = (src) => {
+    const path = String(src?.source || "").toLowerCase();
+    if (path.includes("plastic")) return t.guide_plastic_title;
+    if (path.includes("paper")) return t.guide_paper_title;
+    if (path.includes("metal")) return t.guide_metal_title;
+    if (path.includes("glass")) return t.guide_glass_title;
+    if (path.includes("organic")) return t.guide_organic_title;
+    if (path.includes("ewaste") || path.includes("hazardous")) return t.guide_electronic_title;
+    if (path.includes("compost")) return t.subCompost;
+    if (path.includes("reuse")) return t.subReuse;
+    if (path.includes("categories")) return t.trustRag;
+    return src?.section || t.subGuides;
+  };
+
   const quickPrompts = [t.qp1, t.qp2, t.qp3];
 
   return (
@@ -289,7 +303,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">{t.chatTitle}</h2>
                   <p className="text-[11px] font-medium text-emerald-700">
-                    RAG • Voice ({LANGUAGES.find((l) => l.code === language)?.name})
+                    RAG • {LANGUAGES.find((l) => l.code === language)?.name}
                   </p>
                 </div>
               </div>
@@ -401,7 +415,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
                                 className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500"
                               >
                                 <BookOpen className="h-2.5 w-2.5 text-emerald-600" />
-                                {src.section}
+                                {sourceLabel(src)}
                               </span>
                             ))}
                           </div>

@@ -61,7 +61,7 @@ export function ToolsPage() {
         })}
       </div>
 
-      {sub === "guides" && <GuidesSection t={t} />}
+      {sub === "guides" && <GuidesSection language={language} t={t} />}
       {sub === "compost" && <CompostSection language={language} t={t} />}
       {sub === "reuse" && <ReuseSection language={language} t={t} />}
       {sub === "plan" && <PlanSection language={language} t={t} />}
@@ -98,9 +98,10 @@ function getBinVisual(binName = "") {
   return { Icon: Trash2, bar: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-700", border: "border-slate-200/80" };
 }
 
-function GuidesSection({ t }) {
+function GuidesSection({ language, t }) {
   const [guides, setGuides] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [translating, setTranslating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -112,14 +113,28 @@ function GuidesSection({ t }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const openGuide = async (key) => {
+  const openGuide = async (key, lang = language) => {
+    setError(null);
+    setSelected({ key, title: t[`guide_${key}_title`] || key, sections: [], source: "" });
+    setTranslating(true);
     try {
-      const detail = await api.getGuide(key);
+      const detail = await api.getGuide(key, lang);
       setSelected(detail);
     } catch (err) {
       setError(err);
+      setSelected(null);
+    } finally {
+      setTranslating(false);
     }
   };
+
+  // If the user switches language while a guide modal is open, re-translate it cleanly
+  useEffect(() => {
+    if (selected?.key && selected.language && selected.language !== language) {
+      openGuide(selected.key, language);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
 
   if (loading) {
     return (
@@ -135,6 +150,8 @@ function GuidesSection({ t }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {guides.map((g) => {
           const grad = MATERIAL_GRADIENTS[g.key] || "from-emerald-500 to-teal-700";
+          const localTitle = t[`guide_${g.key}_title`] || g.title;
+          const localDesc = t[`guide_${g.key}_desc`] || g.summary;
           return (
             <button
               key={g.key}
@@ -150,9 +167,9 @@ function GuidesSection({ t }) {
                 <div className="min-w-0 flex-1">
                   <CategoryBadge category={g.category} />
                   <h3 className="mt-2.5 text-lg font-extrabold text-slate-900 group-hover:text-emerald-800">
-                    {g.title}
+                    {localTitle}
                   </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{localDesc}</p>
                   <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
                     {t.readGuide}
                   </span>
@@ -171,10 +188,17 @@ function GuidesSection({ t }) {
               <div className="flex items-center gap-3.5">
                 <MaterialIcon material={selected.key} className="h-12 w-12 shrink-0" />
                 <div>
-                  <h2 className="text-xl font-extrabold capitalize text-emerald-950">
-                    {selected.key} {t.wasteGuideSuffix}
+                  <h2 className="text-xl font-extrabold text-emerald-950">
+                    {selected.title || t[`guide_${selected.key}_title`] || selected.key}
+                    {language === "en" && !String(selected.title || "").toLowerCase().includes("guide")
+                      ? ` ${t.wasteGuideSuffix}`
+                      : ""}
                   </h2>
-                  <p className="text-xs text-slate-400">{t.sourceLabel} {selected.source}</p>
+                  {selected.source && (
+                    <p className="text-xs text-slate-400">
+                      {t.sourceLabel} {selected.source}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -184,16 +208,26 @@ function GuidesSection({ t }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-4">
-              {(selected.sections || []).map((sec, idx) => (
-                <div key={idx} className="rounded-2xl bg-slate-50/80 p-4">
-                  <h3 className="text-sm font-bold text-emerald-900">{sec.heading}</h3>
-                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                    {sec.body.replace(/\*\*/g, "")}
-                  </p>
-                </div>
-              ))}
-            </div>
+
+            {translating ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-emerald-700">
+                <Loader2 className="h-7 w-7 animate-spin" />
+                <p className="text-sm font-semibold">{t.translatingGuide}</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {(selected.sections || []).map((sec, idx) => (
+                  <div key={idx} className="rounded-2xl bg-slate-50/80 p-4">
+                    <h3 className="text-sm font-bold text-emerald-900">{sec.heading}</h3>
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                      {String(sec.body || "")
+                        .replace(/^###\s*/gm, "")
+                        .replace(/\*\*/g, "")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -203,10 +237,14 @@ function GuidesSection({ t }) {
 
 function CompostSection({ language, t }) {
   const [space, setSpace] = useState("balcony");
-  const [wastes, setWastes] = useState("vegetable peels, fruit peels, tea leaves, coffee grounds");
+  const [wastes, setWastes] = useState(t.defCompostWastes);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setWastes(t.defCompostWastes);
+  }, [language, t.defCompostWastes]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -333,11 +371,15 @@ function CompostSection({ language, t }) {
 }
 
 function ReuseSection({ language, t }) {
-  const [item, setItem] = useState("plastic water bottles");
+  const [item, setItem] = useState(t.defReuseItem);
   const [skill, setSkill] = useState("easy");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setItem(t.defReuseItem);
+  }, [language, t.defReuseItem]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -435,12 +477,16 @@ function ReuseSection({ language, t }) {
 function PlanSection({ language, t }) {
   const [size, setSize] = useState(4);
   const [space, setSpace] = useState("apartment");
-  const [challenges, setChallenges] = useState("plastic snack wrappers, mixing wet and dry waste");
+  const [challenges, setChallenges] = useState(t.defPlanChallenges);
   const [compost, setCompost] = useState(true);
   const [loading, setLoading] = useState(false);
   const [planRes, setPlanRes] = useState(null);
   const [savedPlans, setSavedPlans] = useState([]);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setChallenges(t.defPlanChallenges);
+  }, [language, t.defPlanChallenges]);
 
   useEffect(() => {
     api

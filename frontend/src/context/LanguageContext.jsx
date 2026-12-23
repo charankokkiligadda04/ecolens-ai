@@ -6,24 +6,12 @@ export { LANGUAGES };
 const LanguageContext = createContext(null);
 
 export function LanguageProvider({ children }) {
-  // Always open in English by default unless the user explicitly changed it
-  const [language, setLanguage] = useState(() => {
-    try {
-      const saved = localStorage.getItem("ecolens_lang");
-      return saved && TRANSLATIONS[saved] ? saved : "en";
-    } catch {
-      return "en";
-    }
-  });
+  // Always open in English by default when the application starts
+  const [language, setLanguage] = useState("en");
 
   const updateLanguage = (code) => {
     const safe = TRANSLATIONS[code] ? code : "en";
     setLanguage(safe);
-    try {
-      localStorage.setItem("ecolens_lang", safe);
-    } catch {
-      // ignore storage errors
-    }
   };
 
   const langObj = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];

@@ -68,30 +68,31 @@ export function LearnPage() {
 }
 
 function PosterStudio({ language, t }) {
-  const [topic, setTopic] = useState("Separate Wet, Dry & E-Waste at Home");
-  const [audience, setAudience] = useState("apartments and families");
-  const [poster, setPoster] = useState({
-    headline: "Sort Smart, Save Earth",
-    subtitle: "3 simple bins keep our neighborhood clean and green.",
-    badge_text: "ECO AWARENESS",
-    do_list: [
-      "Put vegetable peels & food scraps in the Green Bin",
-      "Rinse & dry bottles, cans and cardboard for Blue Bin",
-      "Drop batteries & old chargers at E-Waste centers",
-    ],
-    dont_list: [
-      "Never mix wet food with dry paper or plastic",
-      "Do not throw batteries or medicines in normal trash",
-      "Never burn plastic wraps or electronic cables",
-    ],
-    key_stat: "Recycling 1 aluminum can saves 95% energy vs making new metal.",
-    cta: "Start segregating today with EcoLens AI!",
-    theme: "emerald",
-  });
+  const [topic, setTopic] = useState(t.defPosterTopic);
+  const [audience, setAudience] = useState(t.defPosterAudience);
+  const [aiPoster, setAiPoster] = useState(null);
   const [themeOverride, setThemeOverride] = useState("emerald");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const posterRef = useRef(null);
+
+  useEffect(() => {
+    setTopic(t.defPosterTopic);
+    setAudience(t.defPosterAudience);
+    setAiPoster(null);
+  }, [language, t.defPosterTopic, t.defPosterAudience]);
+
+  const defaultPoster = {
+    headline: t.defPosterHeadline,
+    subtitle: t.defPosterSubtitle,
+    badge_text: t.defPosterBadge,
+    do_list: [t.defPosterDo1, t.defPosterDo2, t.defPosterDo3],
+    dont_list: [t.defPosterDont1, t.defPosterDont2, t.defPosterDont3],
+    key_stat: t.defPosterStat,
+    cta: t.defPosterCta,
+    theme: "emerald",
+  };
+  const poster = aiPoster || defaultPoster;
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -99,7 +100,7 @@ function PosterStudio({ language, t }) {
     setError(null);
     try {
       const res = await api.generatePoster({ topic, audience, language });
-      setPoster(res.poster);
+      setAiPoster(res.poster);
       if (res.poster?.theme && POSTER_THEMES[res.poster.theme]) {
         setThemeOverride(res.poster.theme);
       }
@@ -157,7 +158,7 @@ function PosterStudio({ language, t }) {
                     : "border border-slate-200 bg-white text-slate-600"
                 }`}
               >
-                {th}
+                {t[`theme_${th}`] || th}
               </button>
             ))}
           </div>
@@ -236,7 +237,7 @@ function PosterStudio({ language, t }) {
 }
 
 function QuizSection({ language, t }) {
-  const [topic, setTopic] = useState("waste segregation and recycling");
+  const [topic, setTopic] = useState(t.defQuizTopic);
   const [difficulty, setDifficulty] = useState("easy");
   const [numQ, setNumQ] = useState(5);
   const [quiz, setQuiz] = useState(null);
@@ -245,6 +246,10 @@ function QuizSection({ language, t }) {
   const [attempts, setAttempts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setTopic(t.defQuizTopic);
+  }, [language, t.defQuizTopic]);
 
   useEffect(() => {
     api
