@@ -66,3 +66,44 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(6, 78, 59, 0.36);
 }
+
+/* Smooth animated environmental backdrop motion (Ken Burns + gentle drifting icons) */
+@keyframes kenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.07) translate3d(-1.2%, -1%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes driftFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate3d(8px, -18px, 0) rotate(10deg);
+    opacity: 0.38;
+  }
+}
+
+.animate-ken-burns {
+  animation: kenBurns 22s ease-in-out infinite;
+}
+
+.animate-drift-1 {
+  animation: driftFloat 9s ease-in-out infinite;
+}
+.animate-drift-2 {
+  animation: driftFloat 12s ease-in-out 2s infinite;
+}
+.animate-drift-3 {
+  animation: driftFloat 10.5s ease-in-out 4s infinite;
+}
+.animate-drift-4 {
+  animation: driftFloat 13.5s ease-in-out 1s infinite;
+}

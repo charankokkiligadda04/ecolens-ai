@@ -319,22 +319,8 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
         <ResultCard result={lastResult} onAskChat={onAskChat} />
       </div>
 
-      {/* Rich 5-Bin Visual Showcase + Bento Strip */}
-      <section className="mx-auto max-w-4xl space-y-3.5">
-        <div className="eco-card overflow-hidden p-2 sm:p-3">
-          <div className="relative overflow-hidden rounded-[1.35rem] bg-[#eef6f2]">
-            <img
-              src="/images/eco-bins-banner.jpg"
-              alt="Five color-coded waste segregation bins: biodegradable, recyclable, electronic, hazardous, and residual"
-              className="mx-auto max-h-64 w-full object-cover object-center transition-transform duration-700 hover:scale-[1.02] sm:max-h-72"
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#eef6f2]/85 to-transparent" />
-            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/85 px-4 py-1 text-[11px] font-bold text-emerald-950 shadow-sm backdrop-blur ring-1 ring-emerald-950/5">
-              5 Smart Bins • Biodegradable • Recyclable • E-Waste • Hazardous • Residual
-            </p>
-          </div>
-        </div>
-
+      {/* Rich 5-Bin Bento Strip + Animated Awareness Story Cards */}
+      <section className="mx-auto max-w-5xl space-y-6">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {Object.entries(CATEGORY_STYLES).map(([key, st]) => {
             const Icon = BIN_ICONS[key] || Trash2;
@@ -353,6 +339,65 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
               </div>
             );
           })}
+        </div>
+
+        {/* Why Segregation Matters — 3 Animated Awareness Cards */}
+        <div className="space-y-3">
+          <div className="text-center">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-800/75">
+              Why Every Sorted Item Matters
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              {
+                img: "/images/eco-bins-banner.jpg",
+                badge: "Recycle Smart",
+                title: "Clean Society Starts at Home",
+                desc: "Proper 5-bin sorting keeps neighborhoods spotless and boosts recycling recovery.",
+                badgeClass: "bg-emerald-600 text-white",
+              },
+              {
+                img: "/images/awareness-reuse.jpg",
+                badge: "Reuse & Upcycle",
+                title: "Give Everyday Items a Second Life",
+                desc: "Turn glass jars, bottles & cartons into planters, storage & zero-waste helpers.",
+                badgeClass: "bg-teal-600 text-white",
+              },
+              {
+                img: "/images/awareness-flood-safety.jpg",
+                badge: "Flood Safety",
+                title: "Plastic-Free Drains Save Streets",
+                desc: "Keeping plastics off roads stops clogged storm drains and urban waterlogging.",
+                badgeClass: "bg-sky-600 text-white",
+              },
+            ].map((card, i) => (
+              <article
+                key={card.title}
+                style={{ animationDelay: `${i * 90}ms` }}
+                className="eco-card-hover group animate-fade-up overflow-hidden p-2"
+              >
+                <div className="relative h-44 overflow-hidden rounded-[1.35rem] bg-[#eef6f2]">
+                  <img
+                    src={card.img}
+                    alt={card.title}
+                    className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <span
+                    className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] font-bold shadow-md ${card.badgeClass}`}
+                  >
+                    {card.badge}
+                  </span>
+                </div>
+                <div className="px-2.5 pb-2.5 pt-3">
+                  <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-emerald-800">
+                    {card.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{card.desc}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
     </div>
