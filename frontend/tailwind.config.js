@@ -26,29 +26,44 @@ export default {
         },
       },
       boxShadow: {
-        glass: "0 10px 35px -10px rgba(6, 78, 59, 0.10)",
-        glow: "0 0 0 1px rgba(16, 185, 129, 0.18), 0 14px 40px -12px rgba(16, 185, 129, 0.25)",
+        glass:
+          "0 1px 0 0 rgba(255,255,255,0.85) inset, 0 12px 36px -14px rgba(6, 78, 59, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.04)",
+        "glass-hover":
+          "0 1px 0 0 rgba(255,255,255,0.95) inset, 0 22px 48px -16px rgba(6, 78, 59, 0.22), 0 8px 20px -6px rgba(16, 185, 129, 0.10)",
+        glow: "0 0 0 1px rgba(16, 185, 129, 0.25), 0 18px 46px -14px rgba(16, 185, 129, 0.32)",
       },
       keyframes: {
         scanBeam: {
           "0%": { top: "0%", opacity: "0" },
-          "15%": { opacity: "1" },
-          "85%": { opacity: "1" },
-          "100%": { top: "96%", opacity: "0" },
+          "12%": { opacity: "1" },
+          "88%": { opacity: "1" },
+          "100%": { top: "97%", opacity: "0" },
         },
         fadeUp: {
-          "0%": { opacity: "0", transform: "translateY(10px)" },
+          "0%": { opacity: "0", transform: "translateY(12px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        floatSlow: {
+          "0%, 100%": { transform: "translateY(0px)" },
+          "50%": { transform: "translateY(-6px)" },
+        },
         pulseRing: {
-          "0%": { transform: "scale(1)", opacity: "0.65" },
-          "100%": { transform: "scale(1.55)", opacity: "0" },
+          "0%": { transform: "scale(1)", opacity: "0.7" },
+          "100%": { transform: "scale(1.65)", opacity: "0" },
+        },
+        eqBar: {
+          "0%, 100%": { height: "6px" },
+          "50%": { height: "18px" },
         },
       },
       animation: {
-        "scan-beam": "scanBeam 1.9s ease-in-out infinite",
-        "fade-up": "fadeUp 0.35s ease-out both",
+        "scan-beam": "scanBeam 1.85s ease-in-out infinite",
+        "fade-up": "fadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "float-slow": "floatSlow 4.5s ease-in-out infinite",
         "pulse-ring": "pulseRing 1.4s ease-out infinite",
+        "eq-1": "eqBar 0.75s ease-in-out infinite",
+        "eq-2": "eqBar 0.75s ease-in-out 0.18s infinite",
+        "eq-3": "eqBar 0.75s ease-in-out 0.36s infinite",
       },
     },
   },

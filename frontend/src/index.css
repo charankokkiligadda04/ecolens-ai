@@ -8,10 +8,14 @@
   }
 
   body {
+    background-color: #f3f8f5;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.14), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 95% 20%, rgba(14, 165, 233, 0.08), transparent 55%),
-      radial-gradient(ellipse 45% 40% at 5% 85%, rgba(245, 158, 11, 0.06), transparent 55%);
+      radial-gradient(ellipse 75% 48% at 50% -10%, rgba(16, 185, 129, 0.22), transparent 62%),
+      radial-gradient(ellipse 50% 42% at 92% 12%, rgba(20, 184, 166, 0.14), transparent 58%),
+      radial-gradient(ellipse 46% 38% at 4% 45%, rgba(56, 189, 248, 0.10), transparent 55%),
+      radial-gradient(ellipse 50% 42% at 88% 92%, rgba(245, 158, 11, 0.09), transparent 56%),
+      radial-gradient(rgba(6, 78, 59, 0.065) 1px, transparent 1px);
+    background-size: auto, auto, auto, auto, 26px 26px;
     background-attachment: fixed;
     min-height: 100vh;
   }
@@ -19,19 +23,27 @@
 
 @layer components {
   .eco-card {
-    @apply bg-white/85 backdrop-blur-md border border-emerald-950/[0.06] rounded-3xl shadow-glass;
+    @apply bg-white/80 backdrop-blur-xl border border-white/90 rounded-[1.75rem] shadow-glass ring-1 ring-emerald-950/[0.045] transition-all duration-300;
+  }
+
+  .eco-card-hover {
+    @apply eco-card hover:-translate-y-1 hover:shadow-glass-hover hover:ring-emerald-500/20;
+  }
+
+  .eco-gradient-text {
+    @apply bg-gradient-to-r from-emerald-950 via-emerald-700 to-teal-600 bg-clip-text text-transparent;
   }
 
   .eco-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-900/15 transition-all duration-200 hover:from-emerald-500 hover:to-emerald-700 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 ring-1 ring-white/25 transition-all duration-200 hover:-translate-y-0.5 hover:from-emerald-400 hover:via-emerald-500 hover:to-teal-600 hover:shadow-emerald-900/30 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none;
   }
 
   .eco-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-2.5 text-sm font-medium text-slate-700 transition-all hover:border-emerald-300 hover:bg-emerald-50/70 hover:text-emerald-900 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-950/10 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/80 hover:text-emerald-900 disabled:opacity-50;
   }
 
   .eco-input {
-    @apply w-full rounded-2xl border border-slate-200/90 bg-white/90 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10;
+    @apply w-full rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 shadow-sm outline-none transition-all focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15;
   }
 
   .eco-pill {
@@ -48,9 +60,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(6, 78, 59, 0.18);
+  background: rgba(6, 78, 59, 0.2);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(6, 78, 59, 0.34);
+  background: rgba(6, 78, 59, 0.36);
 }

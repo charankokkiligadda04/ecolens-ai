@@ -270,11 +270,11 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
         <button
           onClick={onToggle}
           aria-label="Open EcoLens Voice Chat"
-          className="fixed bottom-20 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-600 to-emerald-900 px-4 py-3.5 text-sm font-semibold text-white shadow-xl shadow-emerald-950/25 transition hover:-translate-y-0.5 hover:from-emerald-500 hover:to-emerald-800 md:bottom-6 md:right-6"
+          className="group fixed bottom-24 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 px-4 py-3.5 text-sm font-bold text-white shadow-[0_14px_34px_-8px_rgba(6,78,59,0.55)] ring-2 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-8px_rgba(16,185,129,0.6)] md:bottom-6 md:right-6"
         >
-          <MessageCircle className="h-5 w-5" />
+          <MessageCircle className="h-5 w-5 transition-transform group-hover:scale-110" />
           <span className="hidden sm:inline">Eco-Chat</span>
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/30">
             <Mic className="h-3 w-3" />
           </span>
         </button>
@@ -462,8 +462,12 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
             {/* Composer with Pulsing Voice Mic */}
             <div className="border-t border-emerald-950/[0.08] bg-white p-3">
               {recording && (
-                <div className="mb-2 flex items-center justify-center gap-2 rounded-xl bg-rose-50 py-1.5 text-xs font-semibold text-rose-700">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
+                <div className="mb-2 flex items-center justify-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 py-2 text-xs font-bold text-rose-700">
+                  <span className="flex h-5 items-center gap-1">
+                    <span className="w-1 animate-eq-1 rounded-full bg-rose-500" />
+                    <span className="w-1 animate-eq-2 rounded-full bg-rose-500" />
+                    <span className="w-1 animate-eq-3 rounded-full bg-rose-500" />
+                  </span>
                   {t.recording}
                 </div>
               )}

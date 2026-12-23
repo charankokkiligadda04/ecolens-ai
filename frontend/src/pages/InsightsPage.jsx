@@ -137,25 +137,44 @@ export function InsightsPage({ onAskChat }) {
         <div className="eco-card p-5">
           <h3 className="mb-3 text-sm font-bold text-slate-800">Category Breakdown</h3>
           {pieData.length > 0 ? (
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={52}
-                    outerRadius={82}
-                    paddingAngle={4}
+            <>
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={56}
+                      outerRadius={84}
+                      paddingAngle={4}
+                    >
+                      {pieData.map((entry, idx) => (
+                        <Cell key={idx} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: "14px",
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 10px 25px -10px rgba(0,0,0,0.12)",
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                {pieData.map((d, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70"
                   >
-                    {pieData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: d.color }} />
+                    {d.name}: {d.value}
+                  </span>
+                ))}
+              </div>
+            </>
           ) : (
             <EmptyState label="Scan a few items to see your category chart." />
           )}

@@ -185,7 +185,10 @@ function PosterStudio({ language }) {
           ref={posterRef}
           className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${gradient} p-7 text-white shadow-2xl sm:p-9`}
         >
-          <div className="flex items-center justify-between">
+          {/* Decorative soft rings */}
+          <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full border-[28px] border-white/10" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 h-60 w-60 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold tracking-wider backdrop-blur">
               <Leaf className="h-3.5 w-3.5" />
               {poster.badge_text || "ECO AWARENESS"}

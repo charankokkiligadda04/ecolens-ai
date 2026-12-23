@@ -66,6 +66,15 @@ export function ToolsPage() {
   );
 }
 
+const MATERIAL_GRADIENTS = {
+  plastic: "from-sky-500 to-blue-700",
+  paper: "from-amber-500 to-orange-600",
+  metal: "from-slate-500 to-slate-800",
+  glass: "from-cyan-500 to-teal-700",
+  organic: "from-emerald-500 to-green-700",
+  electronic: "from-orange-500 to-rose-600",
+};
+
 function GuidesSection() {
   const [guides, setGuides] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -101,22 +110,35 @@ function GuidesSection() {
     <div className="space-y-5">
       <ErrorBanner error={error} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {guides.map((g) => (
-          <button
-            key={g.key}
-            onClick={() => openGuide(g.key)}
-            className="eco-card group p-5 text-left transition hover:-translate-y-1 hover:border-emerald-300"
-          >
-            <CategoryBadge category={g.category} />
-            <h3 className="mt-3 text-lg font-bold text-slate-900 group-hover:text-emerald-800">
-              {g.title}
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
-            <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-              Read guide →
-            </span>
-          </button>
-        ))}
+        {guides.map((g) => {
+          const grad = MATERIAL_GRADIENTS[g.key] || "from-emerald-500 to-teal-700";
+          return (
+            <button
+              key={g.key}
+              onClick={() => openGuide(g.key)}
+              className="eco-card-hover group overflow-hidden text-left"
+            >
+              <div className={`h-2 w-full bg-gradient-to-r ${grad}`} />
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <CategoryBadge category={g.category} />
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br ${grad} text-white shadow-sm transition-transform duration-300 group-hover:scale-110`}
+                  >
+                    <BookOpen className="h-4 w-4" />
+                  </span>
+                </div>
+                <h3 className="mt-4 text-lg font-extrabold text-slate-900 group-hover:text-emerald-800">
+                  {g.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                  Read guide →
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Guide Reader Modal */}
