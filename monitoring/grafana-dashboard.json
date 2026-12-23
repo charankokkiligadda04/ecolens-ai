@@ -1,0 +1,57 @@
+{
+  "title": "EcoLens AI — Backend & LLM Monitoring (PPT 5-Panel Dashboard)",
+  "uid": "ecolens-ai-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests per second",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total[5m]))", "legendFormat": "RPS" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Server errors per second (5xx)",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) or vector(0)", "legendFormat": "5xx/s" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "LLM time, 95th percentile (s)",
+      "type": "timeseries",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95 (s)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Tokens per hour",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (type) (increase(llm_tokens_total[1h])) or vector(0)", "legendFormat": "{{type}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "LLM errors per hour",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (status) (increase(llm_errors_total[1h])) or vector(0)", "legendFormat": "{{status}}" }
+      ]
+    }
+  ]
+}

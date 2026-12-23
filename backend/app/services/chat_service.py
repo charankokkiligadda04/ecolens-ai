@@ -1,0 +1,112 @@
+"""Multi-turn RAG-powered Eco-Chatbot service with optional scanned-item context (#17)."""
+
+from __future__ import annotations
+
+from app.config import language_name, normalize_language, settings
+from app.db import db, utcnow
+from app.schemas import ChatResponse, RAGSource
+from app.services.llm_service import llm_service
+from app.services.rag_service import rag_service
+
+
+class ChatService:
+    def reply(
+        self,
+        *,
+        message: str,
+        session_id: str | None,
+        language: str,
+        client_id: str,
+        classification_id: str | None = None,
+        input_mode: str = "text",
+    ) -> ChatResponse:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+
+        session = db.get_chat_session(session_id, client_id) if session_id else None
+        if session is None:
+            title = message.strip()[:48] + ("..." if len(message.strip()) > 48 else "")
+            session_id = db.create_chat_session(
+                client_id=client_id,
+                title=title or "Eco Chat",
+                language=lang,
+                linked_classification_id=classification_id,
+            )
+            session = db.get_chat_session(session_id, client_id) or {"messages": [], "title": title}
+
+        linked_id = classification_id or session.get("linked_classification_id")
+        linked_record = db.get_classification(linked_id, client_id) if linked_id else None
+        linked_summary = ""
+        linked_item_name = None
+        if linked_record:
+            linked_item_name = linked_record.get("item_name")
+            linked_summary = (
+                f"\nUser's recently scanned item context:\n"
+                f"- Item: {linked_item_name}\n"
+                f"- Category: {linked_record.get('primary_category')} ({linked_record.get('bin_label')})\n"
+                f"- Reason: {linked_record.get('explanation')}\n"
+                f"- Safety warning: {linked_record.get('safety_warning') or 'None'}\n"
+            )
+
+        rag_query = f"{linked_item_name or ''} {message}".strip()
+        chunks = rag_service.search(rag_query)
+        rag_sources = [
+            RAGSource(
+                source=c["source"],
+                section=c["section"],
+                score=float(c["score"]),
+                excerpt=c["excerpt"],
+            )
+            for c in chunks
+        ]
+        rag_context = "\n\n---\n\n".join(
+            f"[{c['source']} | {c['section']}]\n{c['full_content']}" for c in chunks
+        )
+
+        system_prompt = (
+            f"You are EcoLens AI, a friendly, concise, safety-first waste segregation, recycling, "
+            f"composting, and e-waste assistant.\n"
+            f"Always respond naturally in {lang_label}.\n"
+            f"Use clear short bullets when giving steps. If the item is e-waste or hazardous, highlight safety.\n"
+            f"Ground your answer in the knowledge base rules below when relevant; if unsure about a local city "
+            f"rule, state that honestly.\n"
+            f"{linked_summary}\n"
+            f"Knowledge Base (RAG):\n{rag_context}"
+        )
+
+        # Trim history to protect Groq free-tier token budget
+        recent_messages = (session.get("messages") or [])[-settings.max_chat_history :]
+        llm_messages = [{"role": "system", "content": system_prompt}]
+        for m in recent_messages:
+            if m.get("role") in ("user", "assistant"):
+                llm_messages.append({"role": m["role"], "content": m["content"]})
+        llm_messages.append({"role": "user", "content": message})
+
+        assistant_reply = llm_service.chat_text(
+            llm_messages,
+            temperature=0.35,
+            max_tokens=700,
+            trace_name="eco-chatbot-rag",
+        )
+
+        db.append_chat_message(session_id, "user", message, input_mode=input_mode)
+        db.append_chat_message(
+            session_id,
+            "assistant",
+            assistant_reply,
+            input_mode="text",
+            rag_sources=[s.model_dump() for s in rag_sources],
+        )
+
+        return ChatResponse(
+            session_id=session_id,
+            title=session.get("title", "Eco Chat"),
+            reply=assistant_reply,
+            language=lang,
+            rag_sources=rag_sources,
+            linked_item=linked_item_name,
+            created_at=utcnow(),
+        )
+
+
+chat_service = ChatService()
