@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   BookOpen,
   CalendarCheck,
   CheckCircle2,
+  Cpu,
+  Leaf,
   Loader2,
   Recycle,
   Sparkles,
   Sprout,
+  Trash2,
   X,
 } from "lucide-react";
 import { api } from "../api/client";
 import { CategoryBadge } from "../components/CategoryBadge";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { MaterialIcon } from "../components/MaterialIcons";
 import { useLanguage } from "../context/LanguageContext";
 
 const SUB_TABS = [
@@ -67,13 +72,33 @@ export function ToolsPage() {
 }
 
 const MATERIAL_GRADIENTS = {
-  plastic: "from-sky-500 to-blue-700",
-  paper: "from-amber-500 to-orange-600",
-  metal: "from-slate-500 to-slate-800",
-  glass: "from-cyan-500 to-teal-700",
-  organic: "from-emerald-500 to-green-700",
+  plastic: "from-sky-500 to-blue-600",
+  paper: "from-amber-500 to-yellow-600",
+  metal: "from-slate-500 to-slate-700",
+  glass: "from-teal-500 to-cyan-600",
+  organic: "from-emerald-500 to-green-600",
   electronic: "from-orange-500 to-rose-600",
 };
+
+function getBinVisual(binName = "") {
+  const lower = binName.toLowerCase();
+  if (lower.includes("compost")) {
+    return { Icon: Sprout, bar: "bg-teal-500", bg: "bg-teal-50", text: "text-teal-800", border: "border-teal-200/80" };
+  }
+  if (lower.includes("wet") || lower.includes("green") || lower.includes("organic") || lower.includes("bio")) {
+    return { Icon: Leaf, bar: "bg-emerald-500", bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200/80" };
+  }
+  if (lower.includes("dry") || lower.includes("blue") || lower.includes("recycl")) {
+    return { Icon: Recycle, bar: "bg-sky-500", bg: "bg-sky-50", text: "text-sky-800", border: "border-sky-200/80" };
+  }
+  if (lower.includes("e-waste") || lower.includes("electron") || lower.includes("orange")) {
+    return { Icon: Cpu, bar: "bg-amber-500", bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200/80" };
+  }
+  if (lower.includes("hazard") || lower.includes("red") || lower.includes("toxic")) {
+    return { Icon: AlertTriangle, bar: "bg-rose-500", bg: "bg-rose-50", text: "text-rose-800", border: "border-rose-200/80" };
+  }
+  return { Icon: Trash2, bar: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-700", border: "border-slate-200/80" };
+}
 
 function GuidesSection() {
   const [guides, setGuides] = useState([]);
@@ -118,23 +143,22 @@ function GuidesSection() {
               onClick={() => openGuide(g.key)}
               className="eco-card-hover group overflow-hidden text-left"
             >
-              <div className={`h-2 w-full bg-gradient-to-r ${grad}`} />
-              <div className="p-5">
-                <div className="flex items-center justify-between gap-2">
+              <div className={`h-1.5 w-full bg-gradient-to-r ${grad}`} />
+              <div className="flex items-start gap-4 p-5">
+                <MaterialIcon
+                  material={g.key}
+                  className="h-16 w-16 shrink-0 drop-shadow-sm transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"
+                />
+                <div className="min-w-0 flex-1">
                   <CategoryBadge category={g.category} />
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br ${grad} text-white shadow-sm transition-transform duration-300 group-hover:scale-110`}
-                  >
-                    <BookOpen className="h-4 w-4" />
+                  <h3 className="mt-2.5 text-lg font-extrabold text-slate-900 group-hover:text-emerald-800">
+                    {g.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
+                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                    Read guide →
                   </span>
                 </div>
-                <h3 className="mt-4 text-lg font-extrabold text-slate-900 group-hover:text-emerald-800">
-                  {g.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                  Read guide →
-                </span>
               </div>
             </button>
           );
@@ -145,12 +169,15 @@ function GuidesSection() {
       {selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-sm">
           <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-xl font-extrabold capitalize text-emerald-950">
-                  {selected.key} Waste Guide
-                </h2>
-                <p className="text-xs text-slate-400">Source: {selected.source}</p>
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3.5">
+                <MaterialIcon material={selected.key} className="h-12 w-12 shrink-0" />
+                <div>
+                  <h2 className="text-xl font-extrabold capitalize text-emerald-950">
+                    {selected.key} Waste Guide
+                  </h2>
+                  <p className="text-xs text-slate-400">Source: {selected.source}</p>
+                </div>
               </div>
               <button
                 onClick={() => setSelected(null)}
@@ -364,29 +391,39 @@ function ReuseSection({ language }) {
       {data?.ideas && (
         <div className="grid gap-4 md:grid-cols-2">
           {data.ideas.map((idea, idx) => (
-            <article key={idx} className="eco-card animate-fade-up flex flex-col justify-between p-5">
+            <article key={idx} className="eco-card-hover animate-fade-up flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="eco-pill bg-emerald-50 text-emerald-800 capitalize">
-                    {idea.difficulty}
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+                      <Recycle className="h-4 w-4" />
+                    </span>
+                    <span className="eco-pill bg-emerald-50 text-emerald-800 capitalize">
+                      {idea.difficulty}
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {idea.time_needed}
                   </span>
-                  <span className="text-xs font-medium text-slate-500">{idea.time_needed}</span>
                 </div>
-                <h3 className="mt-3 text-lg font-bold text-slate-900">{idea.title}</h3>
-                <p className="mt-2 text-xs text-slate-500">
-                  <strong>Need:</strong> {(idea.materials_needed || []).join(", ")}
+                <h3 className="mt-3 text-lg font-extrabold text-slate-900">{idea.title}</h3>
+                <p className="mt-1.5 rounded-xl bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                  <strong className="text-slate-800">Need:</strong> {(idea.materials_needed || []).join(", ")}
                 </p>
-                <ol className="mt-3 space-y-1 text-sm text-slate-700">
+                <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
                   {(idea.steps || []).map((st, i) => (
-                    <li key={i}>
-                      <span className="font-semibold text-emerald-700">{i + 1}.</span> {st}
+                    <li key={i} className="flex gap-2">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-[10px] font-bold text-emerald-800">
+                        {i + 1}
+                      </span>
+                      <span className="leading-snug">{st}</span>
                     </li>
                   ))}
                 </ol>
               </div>
               {idea.impact_note && (
-                <p className="mt-4 rounded-xl bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-900">
-                  {idea.impact_note}
+                <p className="mt-4 rounded-xl border border-emerald-200/70 bg-emerald-50/75 px-3 py-2 text-xs font-medium text-emerald-950">
+                  🌱 {idea.impact_note}
                 </p>
               )}
             </article>
@@ -510,14 +547,33 @@ function PlanSection({ language }) {
               </span>
             )}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(planRes.bin_setup || []).map((b, i) => (
-              <div key={i} className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5">
-                <p className="text-sm font-bold text-slate-900">{b.bin}</p>
-                <p className="text-[11px] font-semibold text-emerald-700">{b.location}</p>
-                <p className="mt-1 text-xs text-slate-600">{b.what_goes_in}</p>
-              </div>
-            ))}
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {(planRes.bin_setup || []).map((b, i) => {
+              const vis = getBinVisual(b.bin);
+              const BinIcon = vis.Icon;
+              return (
+                <div
+                  key={i}
+                  className={`overflow-hidden rounded-2xl border ${vis.border} bg-white/95 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}
+                >
+                  <div className={`h-1.5 w-full ${vis.bar}`} />
+                  <div className="p-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${vis.bg} ${vis.text}`}>
+                        <BinIcon className="h-4.5 w-4.5 h-[18px] w-[18px]" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-slate-900">{b.bin}</p>
+                        <p className={`text-[11px] font-semibold capitalize ${vis.text}`}>
+                          {b.location}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600">{b.what_goes_in}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl bg-emerald-50/50 p-4">

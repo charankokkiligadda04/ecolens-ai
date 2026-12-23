@@ -7,8 +7,20 @@ import {
   Sprout,
 } from "lucide-react";
 import { CategoryBadge } from "./CategoryBadge";
+import { MaterialIcon } from "./MaterialIcons";
 import { getCategoryStyle } from "../utils/imageAndMeta";
 import { useLanguage } from "../context/LanguageContext";
+
+function resolveMaterialKey(material = "", category = "") {
+  const m = `${material} ${category}`.toLowerCase();
+  if (m.includes("e-waste") || m.includes("electronic") || m.includes("battery") || m.includes("hazard")) return "electronic";
+  if (m.includes("plastic") || m.includes("pet") || m.includes("hdpe") || m.includes("ldpe")) return "plastic";
+  if (m.includes("paper") || m.includes("cardboard")) return "paper";
+  if (m.includes("metal") || m.includes("aluminum") || m.includes("steel") || m.includes("tin")) return "metal";
+  if (m.includes("glass")) return "glass";
+  if (m.includes("organic") || m.includes("bio") || m.includes("food") || m.includes("compost")) return "organic";
+  return "plastic";
+}
 
 function ConfidenceRing({ value, color }) {
   const pct = Math.round((value || 0.75) * 100);
@@ -80,28 +92,34 @@ export function ResultCard({ result, onAskChat }) {
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CategoryBadge category={item.category} size="lg" />
-                    <span className="eco-pill border border-slate-200 bg-white text-slate-600 capitalize">
-                      {item.material}
-                    </span>
-                    {item.is_ewaste && (
-                      <span className="eco-pill bg-amber-100 text-amber-900 ring-1 ring-amber-300/60">
-                        ⚡ E-Waste
+                <div className="flex min-w-0 flex-1 items-start gap-4">
+                  <MaterialIcon
+                    material={resolveMaterialKey(item.material, item.category)}
+                    className="hidden h-16 w-16 shrink-0 drop-shadow-sm sm:block"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CategoryBadge category={item.category} size="lg" />
+                      <span className="eco-pill border border-slate-200 bg-white text-slate-600 capitalize">
+                        {item.material}
                       </span>
-                    )}
+                      {item.is_ewaste && (
+                        <span className="eco-pill bg-amber-100 text-amber-900 ring-1 ring-amber-300/60">
+                          ⚡ E-Waste
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">
+                      {item.item_name}
+                    </h3>
+                    <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: style.color }}>
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: style.color }}
+                      />
+                      {item.bin_label}
+                    </p>
                   </div>
-                  <h3 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">
-                    {item.item_name}
-                  </h3>
-                  <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: style.color }}>
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: style.color }}
-                    />
-                    {item.bin_label}
-                  </p>
                 </div>
 
                 <ConfidenceRing value={item.confidence} color={style.color} />

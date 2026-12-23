@@ -7,6 +7,10 @@ const SCENES = [
     label: "Clean Green Society",
   },
   {
+    src: "/images/community-sorting.jpg",
+    label: "Community Recycling Teamwork",
+  },
+  {
     src: "/images/awareness-flood-safety.jpg",
     label: "Flood-Safe Clean Drains",
   },
