@@ -360,6 +360,7 @@ class WasteService:
         raw = llm_service.chat_text(
             [{"role": "user", "content": prompt}],
             json_mode=True,
+            max_tokens=2200,
             trace_name="composting-guide",
         )
         result = extract_json(raw)
@@ -385,6 +386,7 @@ class WasteService:
         raw = llm_service.chat_text(
             [{"role": "user", "content": prompt}],
             json_mode=True,
+            max_tokens=2200,
             trace_name="reuse-ideas",
         )
         result = extract_json(raw)
@@ -420,6 +422,7 @@ class WasteService:
         raw = llm_service.chat_text(
             [{"role": "user", "content": prompt}],
             json_mode=True,
+            max_tokens=2400,
             trace_name="household-plan",
         )
         plan = extract_json(raw)
@@ -513,7 +516,7 @@ class WasteService:
         raw = llm_service.chat_text(
             [{"role": "user", "content": prompt}],
             json_mode=True,
-            max_tokens=1600,
+            max_tokens=2400,
             trace_name="quiz-generate",
         )
         data = extract_json(raw)

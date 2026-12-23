@@ -312,16 +312,18 @@ class RAGService:
         cur_lines: list[str] = []
         for line in content.splitlines():
             if line.startswith("## "):
-                if cur_lines:
-                    sections.append({"heading": cur_title, "body": "\n".join(cur_lines).strip()})
+                body_text = "\n".join(cur_lines).strip()
+                if body_text:
+                    sections.append({"heading": cur_title, "body": body_text})
                 cur_title = line[3:].strip()
                 cur_lines = []
             elif line.startswith("# "):
                 continue
             else:
                 cur_lines.append(line)
-        if cur_lines:
-            sections.append({"heading": cur_title, "body": "\n".join(cur_lines).strip()})
+        body_text = "\n".join(cur_lines).strip()
+        if body_text:
+            sections.append({"heading": cur_title, "body": body_text})
         return {
             "key": key,
             "source": path.relative_to(DOCS_DIR).as_posix(),

@@ -187,6 +187,9 @@ class LLMService:
         }
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
+        # Reduce hidden thinking overhead on GPT-OSS reasoning models so regional scripts never truncate
+        if chosen_model.startswith("openai/gpt-oss"):
+            kwargs["reasoning_effort"] = "low"
 
         t0 = time.perf_counter()
         try:
@@ -201,14 +204,16 @@ class LLMService:
             raise
         except Exception as exc:
             LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
-            # Retry once without response_format if a specific model rejects json_object
-            if json_mode and "response_format" in str(exc).lower():
+            # Retry once without strict json_object if a model rejects or truncates JSON validation
+            if json_mode and (
+                "response_format" in str(exc).lower() or "json_validate_failed" in str(exc).lower()
+            ):
                 kwargs.pop("response_format", None)
                 return self.chat_text(
                     messages,
                     model=chosen_model,
                     temperature=temperature,
-                    max_tokens=max_tokens,
+                    max_tokens=max(max_tokens, 2400),
                     json_mode=False,
                     trace_name=trace_name,
                 )
