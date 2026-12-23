@@ -22,7 +22,7 @@ function resolveMaterialKey(material = "", category = "") {
   return "plastic";
 }
 
-function ConfidenceRing({ value, color }) {
+function ConfidenceRing({ value, color, label }) {
   const pct = Math.round((value || 0.75) * 100);
   const r = 24;
   const circ = 2 * Math.PI * r;
@@ -48,7 +48,7 @@ function ConfidenceRing({ value, color }) {
       <div className="absolute text-center">
         <span className="block text-sm font-extrabold leading-none text-slate-900">{pct}%</span>
         <span className="block text-[8px] font-bold uppercase tracking-wider text-slate-400">
-          Match
+          {label}
         </span>
       </div>
     </div>
@@ -65,10 +65,9 @@ export function ResultCard({ result, onAskChat }) {
         <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
           <AlertTriangle className="h-7 w-7" />
         </div>
-        <h3 className="text-lg font-extrabold text-amber-950">Need a clearer photo</h3>
+        <h3 className="text-lg font-extrabold text-amber-950">{t.retakeTitle}</h3>
         <p className="mx-auto mt-1 max-w-md text-sm text-amber-900/80">
-          {result.retake_message ||
-            "Please take a closer, well-lit photo so I can identify the waste item accurately."}
+          {result.retake_message || t.retakeDefault}
         </p>
       </div>
     );
@@ -105,7 +104,7 @@ export function ResultCard({ result, onAskChat }) {
                       </span>
                       {item.is_ewaste && (
                         <span className="eco-pill bg-amber-100 text-amber-900 ring-1 ring-amber-300/60">
-                          ⚡ E-Waste
+                          ⚡ {t.eWastePill}
                         </span>
                       )}
                     </div>
@@ -122,7 +121,7 @@ export function ResultCard({ result, onAskChat }) {
                   </div>
                 </div>
 
-                <ConfidenceRing value={item.confidence} color={style.color} />
+                <ConfidenceRing value={item.confidence} color={style.color} label={t.match} />
               </div>
             </div>
 
@@ -133,7 +132,7 @@ export function ResultCard({ result, onAskChat }) {
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
                   <div>
                     <p className="text-[11px] font-extrabold uppercase tracking-wider text-rose-700">
-                      Safety Warning
+                      {t.safetyWarning}
                     </p>
                     <p className="mt-0.5 text-sm leading-relaxed">{item.safety_warning}</p>
                   </div>
@@ -143,7 +142,7 @@ export function ResultCard({ result, onAskChat }) {
               {/* Contamination Note */}
               {item.contamination_note && (
                 <div className="mb-4 rounded-2xl border border-amber-200/80 bg-amber-50/75 px-4 py-2.5 text-xs font-medium text-amber-900">
-                  <span className="font-bold">Condition note:</span> {item.contamination_note}
+                  <span className="font-bold">{t.conditionNote}</span> {item.contamination_note}
                 </div>
               )}
 
@@ -158,7 +157,7 @@ export function ResultCard({ result, onAskChat }) {
                     <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     </span>
-                    How to Dispose Safely
+                    {t.howDispose}
                   </h4>
                   <ol className="space-y-2.5 text-sm text-slate-700">
                     {(item.disposal_steps || []).map((step, i) => (
@@ -177,7 +176,7 @@ export function ResultCard({ result, onAskChat }) {
                     <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-white">
                       <Sparkles className="h-3.5 w-3.5" />
                     </span>
-                    Recycle & Reuse Ideas
+                    {t.recycleReuse}
                   </h4>
                   <ul className="space-y-2 text-sm text-slate-700">
                     {(item.recycling_reuse_tips || []).map((tip, i) => (
@@ -191,7 +190,7 @@ export function ResultCard({ result, onAskChat }) {
                     <div className="mt-3.5 flex items-start gap-2 rounded-xl border border-emerald-200/70 bg-white/90 px-3 py-2 text-xs text-emerald-950 shadow-sm">
                       <Sprout className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       <span>
-                        <strong>Reduce tip:</strong> {item.waste_reduction_tip}
+                        <strong>{t.reduceTip}</strong> {item.waste_reduction_tip}
                       </span>
                     </div>
                   )}

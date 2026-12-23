@@ -19,7 +19,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config import SUPPORTED_LANGUAGES, settings
 from app.db import db
-from app.routers import chat, classify, engagement, guides, history, tools, voice
+from app.routers import auth, chat, classify, engagement, guides, history, tools, voice
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
 
@@ -147,6 +147,7 @@ async def root() -> dict:
 
 
 # --- Feature Routers ---
+app.include_router(auth.router)
 app.include_router(classify.router)
 app.include_router(guides.router)
 app.include_router(tools.router)

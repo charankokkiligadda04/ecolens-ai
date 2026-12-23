@@ -1,6 +1,8 @@
 import { AlertCircle, KeyRound, RefreshCw } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 export function ErrorBanner({ error, onRetry }) {
+  const { t } = useLanguage();
   if (!error) return null;
   const isMissingKey = error.code === "GROQ_KEY_MISSING";
   const isRateLimit = error.code === "GROQ_RATE_LIMIT" || error.status === 429;
@@ -23,17 +25,17 @@ export function ErrorBanner({ error, onRetry }) {
         <div>
           <p className="text-sm font-bold">
             {isMissingKey
-              ? "Live AI key not configured"
+              ? t.errKeyMissing
               : isRateLimit
-              ? "Rate limit reached — pause a moment"
-              : "Something went wrong"}
+              ? t.errRateLimit
+              : t.errGeneric}
           </p>
           <p className="mt-0.5 text-xs leading-relaxed opacity-85">{error.message}</p>
         </div>
       </div>
       {onRetry && !isMissingKey && (
         <button onClick={onRetry} className="eco-btn-ghost shrink-0 text-xs">
-          <RefreshCw className="h-3.5 w-3.5" /> Try again
+          <RefreshCw className="h-3.5 w-3.5" /> {t.tryAgain}
         </button>
       )}
     </div>

@@ -52,6 +52,7 @@ class Database:
     """Unified persistence layer supporting MongoDB Atlas and in-memory fallback."""
 
     COLLECTIONS = (
+        "users",
         "client_profiles",
         "classifications",
         "chat_sessions",
@@ -80,6 +81,7 @@ class Database:
             client.admin.command("ping")
             db = client[settings.mongodb_db_name]
             db["client_profiles"].create_index([("client_id", ASCENDING)], unique=True)
+            db["users"].create_index([("email", ASCENDING)], unique=True)
             for col in ("classifications", "household_plans", "quiz_attempts", "posters"):
                 db[col].create_index([("client_id", ASCENDING), ("created_at", DESCENDING)])
             db["chat_sessions"].create_index([("client_id", ASCENDING), ("updated_at", DESCENDING)])
@@ -349,6 +351,40 @@ class Database:
                 if not (s["_id"] == session_id and s.get("client_id") == client_id)
             ]
             return len(self._mem["chat_sessions"]) < before
+
+    # --- Users (Signup / Login Authentication) ---
+
+    def create_user(
+        self, name: str, email: str, password_hash: str, preferred_language: str = "en"
+    ) -> str:
+        return self._insert(
+            "users",
+            {
+                "name": name,
+                "email": email.strip().lower(),
+                "password_hash": password_hash,
+                "preferred_language": preferred_language,
+            },
+        )
+
+    def get_user_by_email(self, email: str) -> dict[str, Any] | None:
+        normalized = email.strip().lower()
+        if self._mode == "mongodb" and self._db is not None:
+            return _serialize(self._db["users"].find_one({"email": normalized}))
+        with self._lock:
+            for u in self._mem["users"]:
+                if u.get("email") == normalized:
+                    return _serialize(u)
+        return None
+
+    def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
+        if self._mode == "mongodb" and self._db is not None:
+            return _serialize(self._db["users"].find_one({"_id": self._to_mongo_id(user_id)}))
+        with self._lock:
+            for u in self._mem["users"]:
+                if u.get("_id") == user_id:
+                    return _serialize(u)
+        return None
 
     # --- Household Plans, Posters & Quizzes ---
 

@@ -23,18 +23,16 @@ const POSTER_THEMES = {
 };
 
 export function LearnPage() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [sub, setSub] = useState("poster");
 
   return (
     <div className="space-y-6">
       <div className="text-center">
         <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
-          Awareness Studio & Eco-Quiz
+          {t.learnTitle}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Create multilingual posters to share, or test your recycling knowledge.
-        </p>
+        <p className="mt-1 text-sm text-slate-600">{t.learnSub}</p>
       </div>
 
       <div className="flex justify-center gap-2">
@@ -46,7 +44,7 @@ export function LearnPage() {
               : "border border-emerald-950/10 bg-white text-slate-600 hover:border-emerald-300"
           }`}
         >
-          <Palette className="h-4 w-4" /> Poster Studio
+          <Palette className="h-4 w-4" /> {t.subPoster}
         </button>
         <button
           onClick={() => setSub("quiz")}
@@ -56,20 +54,20 @@ export function LearnPage() {
               : "border border-emerald-950/10 bg-white text-slate-600 hover:border-emerald-300"
           }`}
         >
-          <GraduationCap className="h-4 w-4" /> Recycling Quiz
+          <GraduationCap className="h-4 w-4" /> {t.subQuiz}
         </button>
       </div>
 
       {sub === "poster" ? (
-        <PosterStudio language={language} />
+        <PosterStudio language={language} t={t} />
       ) : (
-        <QuizSection language={language} />
+        <QuizSection language={language} t={t} />
       )}
     </div>
   );
 }
 
-function PosterStudio({ language }) {
+function PosterStudio({ language, t }) {
   const [topic, setTopic] = useState("Separate Wet, Dry & E-Waste at Home");
   const [audience, setAudience] = useState("apartments and families");
   const [poster, setPoster] = useState({
@@ -129,13 +127,13 @@ function PosterStudio({ language }) {
       <form onSubmit={handleGenerate} className="eco-card space-y-4 p-5 lg:col-span-5">
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Poster Topic
+            {t.posterTopic}
           </label>
           <input value={topic} onChange={(e) => setTopic(e.target.value)} className="eco-input" />
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Audience
+            {t.audience}
           </label>
           <input
             value={audience}
@@ -145,7 +143,7 @@ function PosterStudio({ language }) {
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Color Theme
+            {t.colorTheme}
           </label>
           <div className="flex gap-2">
             {Object.keys(POSTER_THEMES).map((th) => (
@@ -168,15 +166,13 @@ function PosterStudio({ language }) {
         <div className="flex flex-wrap gap-2 pt-2">
           <button type="submit" disabled={loading} className="eco-btn-primary flex-1">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            Generate with AI
+            {t.genWithAi}
           </button>
           <button type="button" onClick={downloadPng} className="eco-btn-ghost">
-            <Download className="h-4 w-4" /> PNG
+            <Download className="h-4 w-4" /> {t.pngBtn}
           </button>
         </div>
-        <p className="text-[11px] text-slate-500">
-          Renders crisp Telugu, Hindi & English typography directly — zero spelling glitches!
-        </p>
+        <p className="text-[11px] text-slate-500">{t.posterHint}</p>
       </form>
 
       {/* Live Crisp Poster Canvas */}
@@ -204,7 +200,7 @@ function PosterStudio({ language }) {
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl bg-white/15 p-4 backdrop-blur-sm">
               <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-emerald-100">
-                ✓ Do This
+                {t.doThis}
               </p>
               <ul className="space-y-1.5 text-xs leading-relaxed text-white/95 sm:text-sm">
                 {(poster.do_list || []).map((item, i) => (
@@ -214,7 +210,7 @@ function PosterStudio({ language }) {
             </div>
             <div className="rounded-2xl bg-black/15 p-4 backdrop-blur-sm">
               <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-rose-100">
-                ✕ Avoid This
+                {t.avoidThis}
               </p>
               <ul className="space-y-1.5 text-xs leading-relaxed text-white/95 sm:text-sm">
                 {(poster.dont_list || []).map((item, i) => (
@@ -239,7 +235,7 @@ function PosterStudio({ language }) {
   );
 }
 
-function QuizSection({ language }) {
+function QuizSection({ language, t }) {
   const [topic, setTopic] = useState("waste segregation and recycling");
   const [difficulty, setDifficulty] = useState("easy");
   const [numQ, setNumQ] = useState(5);
@@ -306,7 +302,7 @@ function QuizSection({ language }) {
           <input
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder="Quiz topic"
+            placeholder={t.quizTopicPlaceholder}
             className="eco-input sm:col-span-2"
           />
           <select
@@ -314,14 +310,14 @@ function QuizSection({ language }) {
             onChange={(e) => setDifficulty(e.target.value)}
             className="eco-input"
           >
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
+            <option value="easy">{t.easy}</option>
+            <option value="medium">{t.medium}</option>
+            <option value="hard">{t.hard}</option>
           </select>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="text-xs font-semibold text-slate-600">
-            Questions:
+            {t.questionsLabel}
             <select
               value={numQ}
               onChange={(e) => setNumQ(e.target.value)}
@@ -338,7 +334,7 @@ function QuizSection({ language }) {
             ) : (
               <GraduationCap className="h-4 w-4" />
             )}
-            {quiz ? "New Quiz" : "Start Quiz"}
+            {quiz ? t.newQuiz : t.startQuiz}
           </button>
         </div>
       </div>
@@ -349,7 +345,7 @@ function QuizSection({ language }) {
         <div className="eco-card animate-fade-up border border-emerald-200 bg-emerald-50/75 p-6 text-center">
           <Award className="mx-auto h-10 w-10 text-emerald-600" />
           <h3 className="mt-2 text-2xl font-extrabold text-emerald-950">
-            Score: {result.score} / {result.total} ({result.percentage}%)
+            {t.scoreLabel} {result.score} / {result.total} ({result.percentage}%)
           </h3>
           <div className="mt-4 space-y-2.5 text-left">
             {result.results.map((r, i) => (
@@ -410,14 +406,14 @@ function QuizSection({ language }) {
             disabled={loading || Object.keys(answers).length < quiz.questions.length}
             className="eco-btn-primary w-full"
           >
-            Submit Answers ({Object.keys(answers).length}/{quiz.questions.length})
+            {t.submitAnswers} ({Object.keys(answers).length}/{quiz.questions.length})
           </button>
         </div>
       )}
 
       {attempts.length > 0 && !quiz && (
         <div className="eco-card p-5">
-          <h4 className="mb-3 text-sm font-bold text-slate-800">Recent Quiz Scores</h4>
+          <h4 className="mb-3 text-sm font-bold text-slate-800">{t.recentScores}</h4>
           <div className="space-y-2">
             {attempts.slice(0, 5).map((a) => (
               <div

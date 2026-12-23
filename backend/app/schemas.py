@@ -143,3 +143,27 @@ class HealthResponse(BaseModel):
     models: dict[str, str]
     supported_languages: dict[str, dict[str, str]]
     extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class SignupRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=6, max_length=128)
+    preferred_language: str = "en"
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserInfo(BaseModel):
+    id: str
+    name: str
+    email: str
+    preferred_language: str = "en"
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserInfo

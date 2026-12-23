@@ -26,7 +26,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { CATEGORY_STYLES, formatRelativeDate } from "../utils/imageAndMeta";
 
 export function InsightsPage({ onAskChat }) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [period, setPeriod] = useState("weekly");
   const [summary, setSummary] = useState(null);
   const [history, setHistory] = useState([]);
@@ -78,11 +78,9 @@ export function InsightsPage({ onAskChat }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
-            Insights & Scan History
+            {t.insightsTitle}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Track your daily & weekly waste segregation impact.
-          </p>
+          <p className="mt-1 text-sm text-slate-600">{t.insightsSub}</p>
         </div>
 
         <div className="inline-flex rounded-full border border-emerald-950/10 bg-white p-1 shadow-sm">
@@ -96,7 +94,7 @@ export function InsightsPage({ onAskChat }) {
                   : "text-slate-600 hover:text-emerald-900"
               }`}
             >
-              {p}
+              {t[p]}
             </button>
           ))}
         </div>
@@ -104,22 +102,22 @@ export function InsightsPage({ onAskChat }) {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Total Scanned" value={summary?.total_items ?? 0} accent="text-slate-900" />
+        <KpiCard label={t.kpiTotal} value={summary?.total_items ?? 0} accent="text-slate-900" />
         <KpiCard
-          label="Eco-Diverted"
+          label={t.kpiDiverted}
           value={summary?.diverted_count ?? 0}
-          sub="Wet + Recyclable"
+          sub={t.kpiDivertedSub}
           accent="text-emerald-700"
         />
         <KpiCard
-          label="Diversion Rate"
+          label={t.kpiRate}
           value={`${summary?.diversion_rate ?? 0}%`}
           accent="text-sky-700"
         />
         <KpiCard
-          label="Safety Flagged"
+          label={t.kpiFlagged}
           value={hazardCount}
-          sub="E-Waste + Hazardous"
+          sub={t.kpiFlaggedSub}
           accent="text-amber-700"
           icon={AlertTriangle}
         />
@@ -135,7 +133,7 @@ export function InsightsPage({ onAskChat }) {
       {/* Charts */}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="eco-card p-5">
-          <h3 className="mb-3 text-sm font-bold text-slate-800">Category Breakdown</h3>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">{t.catBreakdown}</h3>
           {pieData.length > 0 ? (
             <>
               <div className="h-52">
@@ -176,12 +174,12 @@ export function InsightsPage({ onAskChat }) {
               </div>
             </>
           ) : (
-            <EmptyState label="Scan a few items to see your category chart." />
+            <EmptyState label={t.emptyPie} />
           )}
         </div>
 
         <div className="eco-card p-5">
-          <h3 className="mb-3 text-sm font-bold text-slate-800">Activity Trend</h3>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">{t.activityTrend}</h3>
           {(summary?.timeline || []).length > 0 ? (
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
@@ -202,7 +200,7 @@ export function InsightsPage({ onAskChat }) {
               </ResponsiveContainer>
             </div>
           ) : (
-            <EmptyState label="Daily activity will appear here as you scan." />
+            <EmptyState label={t.emptyTrend} />
           )}
         </div>
       </div>
@@ -210,7 +208,7 @@ export function InsightsPage({ onAskChat }) {
       {/* History Filter & List */}
       <div className="eco-card p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="text-base font-bold text-slate-900">Classification History</h3>
+          <h3 className="text-base font-bold text-slate-900">{t.historyTitle}</h3>
           <div className="flex flex-wrap gap-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -218,7 +216,7 @@ export function InsightsPage({ onAskChat }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && loadData()}
-                placeholder="Search items..."
+                placeholder={t.searchItems}
                 className="eco-input w-44 py-1.5 pl-8 text-xs"
               />
             </div>
@@ -227,10 +225,10 @@ export function InsightsPage({ onAskChat }) {
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="eco-input w-auto py-1.5 text-xs"
             >
-              <option value="">All Categories</option>
+              <option value="">{t.allCategories}</option>
               {Object.entries(CATEGORY_STYLES).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v.label}
+                  {t[`cat_${k}`] || v.label}
                 </option>
               ))}
             </select>
@@ -242,7 +240,7 @@ export function InsightsPage({ onAskChat }) {
             <Loader2 className="h-5 w-5 animate-spin" />
           </div>
         ) : history.length === 0 ? (
-          <EmptyState label="No history yet. Upload a waste photo on the Scan tab to start tracking!" />
+          <EmptyState label={t.emptyHistory} />
         ) : (
           <div className="space-y-2.5">
             {history.map((item) => (
@@ -258,7 +256,7 @@ export function InsightsPage({ onAskChat }) {
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-1 text-xs text-slate-500">
-                    {formatRelativeDate(item.created_at)} • {item.input_type === "image" ? "Photo scan" : "Text query"} • {item.bin_label}
+                    {formatRelativeDate(item.created_at)} • {item.input_type === "image" ? t.photoScan : t.textQuery} • {item.bin_label}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -266,7 +264,7 @@ export function InsightsPage({ onAskChat }) {
                     onClick={() => onAskChat?.({ id: item.id, name: item.item_name })}
                     className="eco-btn-ghost py-1.5 text-xs"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" /> Ask
+                    <MessageCircle className="h-3.5 w-3.5" /> {t.askBtn}
                   </button>
                   <button
                     onClick={() => handleDelete(item.id)}

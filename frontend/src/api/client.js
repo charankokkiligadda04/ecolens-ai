@@ -4,9 +4,42 @@ export const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8000"
 );
 
 const CLIENT_ID_KEY = "ecolens_client_id";
+const AUTH_TOKEN_KEY = "ecolens_auth_token";
+const AUTH_USER_KEY = "ecolens_user";
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAuthSession(token, user) {
+  try {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthToken() {
+  try {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(AUTH_USER_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getClientId() {
   try {
+    const rawUser = localStorage.getItem(AUTH_USER_KEY);
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      if (parsed?.id) return `user-${parsed.id}`;
+    }
     let id = localStorage.getItem(CLIENT_ID_KEY);
     if (!id) {
       id =
@@ -64,6 +97,25 @@ async function request(path, options = {}) {
 
 export const api = {
   health: () => request("/health"),
+
+  signup: ({ name, email, password, preferred_language }) =>
+    request("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password, preferred_language }),
+    }),
+
+  login: ({ email, password }) =>
+    request("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+
+  me: (token) =>
+    request("/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
 
   classifyImage: ({ file, language }) => {
     const form = new FormData();

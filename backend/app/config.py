@@ -50,6 +50,51 @@ CATEGORY_META: dict[str, dict[str, str]] = {
     },
 }
 
+LOCALIZED_BINS: dict[str, dict[str, str]] = {
+    "en": {
+        "biodegradable": "Green Bin (Wet / Compost)",
+        "recyclable": "Blue Bin (Clean Dry Waste)",
+        "hazardous": "Red Bin (Domestic Hazardous)",
+        "electronic": "Orange / Authorized E-Waste Drop-off",
+        "residual": "Grey Bin (General / Sanitary Waste)",
+    },
+    "te": {
+        "biodegradable": "ఆకుపచ్చ డబ్బా (తడి చెత్త / కంపోస్ట్)",
+        "recyclable": "నీలం డబ్బా (శుభ్రమైన పొడి చెత్త)",
+        "hazardous": "ఎరుపు డబ్బా (ప్రమాదకర గృహ వ్యర్థాలు)",
+        "electronic": "నారింజ / అధికారిక ఇ-వ్యర్థాల కేంద్రం",
+        "residual": "బూడిద డబ్బా (సాధారణ / రీసైకిల్ కాని చెత్త)",
+    },
+    "hi": {
+        "biodegradable": "हरा डस्टबिन (गीला कचरा / खाद)",
+        "recyclable": "नीला डस्टबिन (साफ सूखा कचरा)",
+        "hazardous": "लाल डस्टबिन (खतरनाक घरेलू कचरा)",
+        "electronic": "नारंगी / अधिकृत ई-कचरा केंद्र",
+        "residual": "स्लेटी डस्टबिन (सामान्य / गैर-रीसायकल कचरा)",
+    },
+    "ta": {
+        "biodegradable": "பச்சை குப்பைத் தொட்டி (ஈரக் கழிவு / உரம்)",
+        "recyclable": "நீல குப்பைத் தொட்டி (சுத்தமான உலர் கழிவு)",
+        "hazardous": "சிவப்பு குப்பைத் தொட்டி (அபாயகர கழிவு)",
+        "electronic": "ஆரஞ்சு / அங்கீகரிக்கப்பட்ட மின்-கழிவு மையம்",
+        "residual": "சாம்பல் குப்பைத் தொட்டி (பொது கழிவு)",
+    },
+    "kn": {
+        "biodegradable": "ಹಸಿರು ಬುಟ್ಟಿ (ಹಸಿ ಕಸ / ಕಾಂಪೋಸ್ಟ್)",
+        "recyclable": "ನೀಲಿ ಬುಟ್ಟಿ (ಸ್ವಚ್ಛ ಒಣ ಕಸ)",
+        "hazardous": "ಕೆಂಪು ಬುಟ್ಟಿ (ಅಪಾಯಕಾರಿ ಗೃಹ ತ್ಯಾಜ್ಯ)",
+        "electronic": "ಕಿತ್ತಳೆ / ಅಧಿಕೃತ ಇ-ತ್ಯಾಜ್ಯ ಕೇಂದ್ರ",
+        "residual": "ಬೂದು ಬುಟ್ಟಿ (ಸಾಮಾನ್ಯ / ಮರುಬಳಕೆ ಮಾಡಲಾಗದ ಕಸ)",
+    },
+}
+
+
+def localized_bin_label(category: str, lang: str | None) -> str:
+    code = normalize_language(lang)
+    return LOCALIZED_BINS.get(code, LOCALIZED_BINS["en"]).get(
+        category, CATEGORY_META.get(category, {}).get("bin", category)
+    )
+
 
 def _split_origins(raw: str) -> list[str]:
     origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
@@ -91,6 +136,7 @@ class Settings:
             os.getenv("FRONTEND_URL", "http://localhost:5173,http://127.0.0.1:5173")
         )
     )
+    jwt_secret: str = os.getenv("JWT_SECRET", "ecolens-dev-secret-change-in-production")
     max_image_mb: int = int(os.getenv("MAX_IMAGE_MB", "8"))
     max_audio_mb: int = int(os.getenv("MAX_AUDIO_MB", "10"))
     max_chat_history: int = 8

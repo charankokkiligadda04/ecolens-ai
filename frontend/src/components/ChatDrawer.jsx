@@ -257,11 +257,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
     }
   };
 
-  const quickPrompts = [
-    "Can greasy pizza boxes be recycled?",
-    "How do I safely dispose of old phone batteries?",
-    "Give balcony composting tips for beginners",
-  ];
+  const quickPrompts = [t.qp1, t.qp2, t.qp3];
 
   return (
     <>
@@ -273,7 +269,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
           className="group fixed bottom-24 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 px-4 py-3.5 text-sm font-bold text-white shadow-[0_14px_34px_-8px_rgba(6,78,59,0.55)] ring-2 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-8px_rgba(16,185,129,0.6)] md:bottom-6 md:right-6"
         >
           <MessageCircle className="h-5 w-5 transition-transform group-hover:scale-110" />
-          <span className="hidden sm:inline">Eco-Chat</span>
+          <span className="hidden sm:inline">{t.chatBtnLabel}</span>
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/30">
             <Mic className="h-3 w-3" />
           </span>
@@ -345,13 +341,13 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
             {linkedItem?.name && (
               <div className="flex items-center justify-between gap-2 bg-emerald-50/90 px-4 py-2 text-xs text-emerald-900 border-b border-emerald-100">
                 <span className="truncate">
-                  Discussing scan: <strong>{linkedItem.name}</strong>
+                  {t.discussingScan} <strong>{linkedItem.name}</strong>
                 </span>
                 <button
                   onClick={onClearLinked}
                   className="text-emerald-700 underline hover:text-emerald-950"
                 >
-                  Clear
+                  {t.clear}
                 </button>
               </div>
             )}
@@ -364,12 +360,8 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
                     <Mic className="h-6 w-6" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-800">
-                      Type or speak in any supported language
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Answers are grounded in our waste, e-waste & composting rules.
-                    </p>
+                    <p className="text-sm font-bold text-slate-800">{t.chatIntroTitle}</p>
+                    <p className="mt-1 text-xs text-slate-500">{t.chatIntroSub}</p>
                   </div>
                   <div className="flex flex-col gap-2 pt-2">
                     {quickPrompts.map((qp) => (
@@ -424,11 +416,11 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
                           >
                             {speakingIdx === idx ? (
                               <>
-                                <VolumeX className="h-3 w-3" /> Stop
+                                <VolumeX className="h-3 w-3" /> {t.stop}
                               </>
                             ) : (
                               <>
-                                <Volume2 className="h-3 w-3" /> Listen
+                                <Volume2 className="h-3 w-3" /> {t.listen}
                               </>
                             )}
                           </button>
@@ -436,7 +428,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
                       )}
                       {isUser && m.input_mode === "voice" && (
                         <span className="mt-1 inline-flex items-center gap-1 text-[10px] opacity-80">
-                          <Mic className="h-2.5 w-2.5" /> Voice message
+                          <Mic className="h-2.5 w-2.5" /> {t.voiceMsg}
                         </span>
                       )}
                     </div>
@@ -447,7 +439,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
               {(sending || transcribing) && (
                 <div className="flex items-center gap-2 text-xs font-medium text-emerald-800">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {transcribing ? "Transcribing your voice..." : "Thinking..."}
+                  {transcribing ? t.transcribing : t.thinking}
                 </div>
               )}
 

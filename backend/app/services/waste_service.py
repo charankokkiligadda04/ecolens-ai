@@ -5,7 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.config import CATEGORY_META, language_name, normalize_language, settings
+from app.config import (
+    CATEGORY_META,
+    language_name,
+    localized_bin_label,
+    normalize_language,
+    settings,
+)
 from app.db import db, utcnow
 from app.schemas import ClassificationResponse, ClassifiedItem, RAGSource, WasteCategory
 from app.services.llm_service import extract_json, llm_service
@@ -58,19 +64,31 @@ def _normalize_category(raw: str | None) -> WasteCategory:
         return WasteCategory.residual
 
 
-def _build_classified_item(raw: dict[str, Any]) -> ClassifiedItem:
+def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedItem:
     cat = _normalize_category(raw.get("category"))
     meta = CATEGORY_META[cat.value]
     is_ewaste = bool(raw.get("is_ewaste") or cat == WasteCategory.electronic)
     safety = raw.get("safety_warning")
     if cat == WasteCategory.electronic and not safety:
-        safety = (
+        safety = {
+            "te": "దీనిని నలపవద్దు, కాల్చవద్దు లేదా సాధారణ చెత్త డబ్బాలో వేయవద్దు. బ్యాటరీ టెర్మినల్స్‌కు టేప్ వేసి అధికారిక ఇ-వ్యర్థాల కేంద్రంలో ఇవ్వండి.",
+            "hi": "इसे कुचलें, जलाएं या सामान्य कूड़ेदान में न फेंकें। बैटरी टर्मिनलों पर टेप लगाकर अधिकृत ई-कचरा केंद्र में दें।",
+            "ta": "இதை நசுக்கவோ, எரிக்கவோ அல்லது சாதாரண குப்பைத் தொட்டியில் போடவோ வேண்டாம். அதிகாரப்பூர்வ மின்-கழிவு மையத்தில் வழங்கவும்.",
+            "kn": "ಇದನ್ನು ನುಜ್ಜುಗುಜ್ಜು ಮಾಡಬೇಡಿ, ಸುಡಬೇಡಿ ಅಥವಾ ಸಾಮಾನ್ಯ ಕಸದ ಬುಟ್ಟಿಯಲ್ಲಿ ಹಾಕಬೇಡಿ. ಅಧಿಕೃತ ಇ-ತ್ಯಾಜ್ಯ ಕೇಂದ್ರಕ್ಕೆ ನೀಡಿ.",
+        }.get(
+            lang,
             "Do not crush, burn, or throw in regular household bins. "
-            "Tape battery terminals and drop off at an authorized e-waste collection center."
+            "Tape battery terminals and drop off at an authorized e-waste collection center.",
         )
     elif cat == WasteCategory.hazardous and not safety:
-        safety = (
-            "Keep sealed away from children and heat. Never pour chemicals or medicines down drains."
+        safety = {
+            "te": "పిల్లలకు మరియు వేడికి దూరంగా మూసి ఉంచండి. రసాయనాలు లేదా మందులను ఎప్పుడూ డ్రెయిన్‌లో పోయవద్దు.",
+            "hi": "बच्चों और गर्मी से दूर सीलबंद रखें। रसायन या दवाएं कभी नाली में न बहाएं।",
+            "ta": "குழந்தைகள் மற்றும் வெப்பத்திலிருந்து விலக்கி மூடி வைக்கவும். ரசாயனங்களை வடிகாலில் ஊற்ற வேண்டாம்.",
+            "kn": "ಮಕ್ಕಳಿಂದ ಮತ್ತು ಶಾಖದಿಂದ ದೂರವಾಗಿ ಮುಚ್ಚಿ ಇಡಿ. ರಾಸಾಯನಿಕಗಳನ್ನು ಚರಂಡಿಗೆ ಸುರಿಯಬೇಡಿ.",
+        }.get(
+            lang,
+            "Keep sealed away from children and heat. Never pour chemicals or medicines down drains.",
         )
 
     conf_raw = raw.get("confidence", 0.75)
@@ -83,7 +101,7 @@ def _build_classified_item(raw: dict[str, Any]) -> ClassifiedItem:
         item_name=str(raw.get("item_name") or "Unknown item"),
         material=str(raw.get("material") or "mixed"),
         category=cat,
-        bin_label=meta["bin"],
+        bin_label=localized_bin_label(cat.value, lang),
         color=meta["color"],
         confidence=round(conf, 2),
         contamination_note=raw.get("contamination_note"),
@@ -122,6 +140,7 @@ def _classification_schema_instructions(lang: str) -> str:
 }}
 Rules:
 - Use ONLY these 5 categories: biodegradable, recyclable, hazardous, electronic, residual.
+- Write item_name, contamination_note, explanation, disposal_steps, recycling_reuse_tips, waste_reduction_tip, safety_warning, and retake_message ENTIRELY in {lang_label} script (no unnecessary English mixing).
 - Order `items` with the MOST prominent/largest waste item or group FIRST.
 - Check contamination carefully (e.g., greasy pizza box base != recyclable; clean lid = recyclable).
 - Give material-appropriate disposal steps ONLY — NEVER tell users to "rinse" food scraps, bread, vegetables, paper, batteries, or e-waste (rinsing is only for cleanable recyclable containers like plastic bottles, cans, and glass jars).
@@ -212,7 +231,7 @@ class WasteService:
             trace_name="rag-classify-image",
         )
         cls_json = extract_json(raw_cls)
-        items = [_build_classified_item(it) for it in (cls_json.get("items") or [])]
+        items = [_build_classified_item(it, lang) for it in (cls_json.get("items") or [])]
 
         return self._persist_and_respond(
             input_type="image",
@@ -255,7 +274,7 @@ class WasteService:
             trace_name="rag-classify-text",
         )
         data = extract_json(raw)
-        items = [_build_classified_item(it) for it in (data.get("items") or [])]
+        items = [_build_classified_item(it, lang) for it in (data.get("items") or [])]
 
         return self._persist_and_respond(
             input_type="text",

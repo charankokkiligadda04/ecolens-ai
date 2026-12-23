@@ -19,31 +19,29 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { MaterialIcon } from "../components/MaterialIcons";
 import { useLanguage } from "../context/LanguageContext";
 
-const SUB_TABS = [
-  { id: "guides", label: "Material Guides", icon: BookOpen },
-  { id: "compost", label: "Composting", icon: Sprout },
-  { id: "reuse", label: "DIY Reuse", icon: Recycle },
-  { id: "plan", label: "Household Plan", icon: CalendarCheck },
-];
-
 export function ToolsPage() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [sub, setSub] = useState("guides");
+
+  const subTabs = [
+    { id: "guides", label: t.subGuides, icon: BookOpen },
+    { id: "compost", label: t.subCompost, icon: Sprout },
+    { id: "reuse", label: t.subReuse, icon: Recycle },
+    { id: "plan", label: t.subPlan, icon: CalendarCheck },
+  ];
 
   return (
     <div className="space-y-6">
       <div className="text-center">
         <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
-          Eco-Tools & Reference Guides
+          {t.toolsTitle}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Learn materials, start composting, upcycle everyday items, or plan your home bins.
-        </p>
+        <p className="mt-1 text-sm text-slate-600">{t.toolsSub}</p>
       </div>
 
       {/* Clean Inner Pill Switch */}
       <div className="flex flex-wrap justify-center gap-2">
-        {SUB_TABS.map((item) => {
+        {subTabs.map((item) => {
           const Icon = item.icon;
           const active = sub === item.id;
           return (
@@ -63,10 +61,10 @@ export function ToolsPage() {
         })}
       </div>
 
-      {sub === "guides" && <GuidesSection />}
-      {sub === "compost" && <CompostSection language={language} />}
-      {sub === "reuse" && <ReuseSection language={language} />}
-      {sub === "plan" && <PlanSection language={language} />}
+      {sub === "guides" && <GuidesSection t={t} />}
+      {sub === "compost" && <CompostSection language={language} t={t} />}
+      {sub === "reuse" && <ReuseSection language={language} t={t} />}
+      {sub === "plan" && <PlanSection language={language} t={t} />}
     </div>
   );
 }
@@ -100,7 +98,7 @@ function getBinVisual(binName = "") {
   return { Icon: Trash2, bar: "bg-slate-400", bg: "bg-slate-50", text: "text-slate-700", border: "border-slate-200/80" };
 }
 
-function GuidesSection() {
+function GuidesSection({ t }) {
   const [guides, setGuides] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -156,7 +154,7 @@ function GuidesSection() {
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">{g.summary}</p>
                   <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                    Read guide →
+                    {t.readGuide}
                   </span>
                 </div>
               </div>
@@ -174,9 +172,9 @@ function GuidesSection() {
                 <MaterialIcon material={selected.key} className="h-12 w-12 shrink-0" />
                 <div>
                   <h2 className="text-xl font-extrabold capitalize text-emerald-950">
-                    {selected.key} Waste Guide
+                    {selected.key} {t.wasteGuideSuffix}
                   </h2>
-                  <p className="text-xs text-slate-400">Source: {selected.source}</p>
+                  <p className="text-xs text-slate-400">{t.sourceLabel} {selected.source}</p>
                 </div>
               </div>
               <button
@@ -203,7 +201,7 @@ function GuidesSection() {
   );
 }
 
-function CompostSection({ language }) {
+function CompostSection({ language, t }) {
   const [space, setSpace] = useState("balcony");
   const [wastes, setWastes] = useState("vegetable peels, fruit peels, tea leaves, coffee grounds");
   const [loading, setLoading] = useState(false);
@@ -238,22 +236,22 @@ function CompostSection({ language }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-              Living Space
+              {t.livingSpace}
             </label>
             <select
               value={space}
               onChange={(e) => setSpace(e.target.value)}
               className="eco-input"
             >
-              <option value="balcony">Balcony</option>
-              <option value="apartment">Apartment (Indoor)</option>
-              <option value="terrace">Terrace / Rooftop</option>
-              <option value="garden">Garden / Backyard</option>
+              <option value="balcony">{t.balcony}</option>
+              <option value="apartment">{t.apartment}</option>
+              <option value="terrace">{t.terrace}</option>
+              <option value="garden">{t.garden}</option>
             </select>
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-              Organic Scraps (comma-separated)
+              {t.organicScrapsLabel}
             </label>
             <input
               value={wastes}
@@ -264,7 +262,7 @@ function CompostSection({ language }) {
         </div>
         <button type="submit" disabled={loading} className="eco-btn-primary w-full sm:w-auto">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sprout className="h-4 w-4" />}
-          Generate Composting Guide
+          {t.genCompostBtn}
         </button>
       </form>
 
@@ -276,13 +274,13 @@ function CompostSection({ language }) {
             <h3 className="text-xl font-extrabold text-emerald-950">{data.title}</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               <span className="eco-pill bg-emerald-50 text-emerald-800">
-                Method: {data.recommended_method}
+                {t.methodLabel} {data.recommended_method}
               </span>
               <span className="eco-pill bg-sky-50 text-sky-800">
-                Ready in: {data.estimated_days}
+                {t.readyInLabel} {data.estimated_days}
               </span>
               <span className="eco-pill bg-amber-50 text-amber-800">
-                Ratio: {data.greens_browns_ratio}
+                {t.ratioLabel} {data.greens_browns_ratio}
               </span>
             </div>
           </div>
@@ -290,7 +288,7 @@ function CompostSection({ language }) {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl bg-slate-50 p-4">
               <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-600">
-                Step-by-Step Setup
+                {t.stepSetup}
               </h4>
               <ol className="space-y-1.5 text-sm text-slate-700">
                 {(data.steps || []).map((st, i) => (
@@ -304,7 +302,7 @@ function CompostSection({ language }) {
             <div className="space-y-3">
               <div className="rounded-2xl bg-rose-50/80 p-4">
                 <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-rose-700">
-                  Avoid Adding
+                  {t.avoidAdding}
                 </h4>
                 <ul className="space-y-1 text-xs text-rose-900">
                   {(data.avoid_items || []).map((a, i) => (
@@ -315,7 +313,7 @@ function CompostSection({ language }) {
               {(data.troubleshooting || []).length > 0 && (
                 <div className="rounded-2xl bg-amber-50/80 p-4">
                   <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-800">
-                    Troubleshooting
+                    {t.troubleshooting}
                   </h4>
                   <div className="space-y-1.5 text-xs text-amber-950">
                     {data.troubleshooting.map((tr, i) => (
@@ -334,7 +332,7 @@ function CompostSection({ language }) {
   );
 }
 
-function ReuseSection({ language }) {
+function ReuseSection({ language, t }) {
   const [item, setItem] = useState("plastic water bottles");
   const [skill, setSkill] = useState("easy");
   const [loading, setLoading] = useState(false);
@@ -361,28 +359,28 @@ function ReuseSection({ language }) {
       <form onSubmit={handleGenerate} className="eco-card flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
         <div className="flex-1">
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Household Item to Upcycle
+            {t.itemToUpcycle}
           </label>
           <input
             value={item}
             onChange={(e) => setItem(e.target.value)}
-            placeholder="e.g., glass jam jars, cardboard shoe box, old t-shirt"
+            placeholder={t.itemUpcyclePlaceholder}
             className="eco-input"
           />
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Difficulty
+            {t.difficulty}
           </label>
           <select value={skill} onChange={(e) => setSkill(e.target.value)} className="eco-input">
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
+            <option value="easy">{t.easy}</option>
+            <option value="medium">{t.medium}</option>
+            <option value="hard">{t.hard}</option>
           </select>
         </div>
         <button type="submit" disabled={loading} className="eco-btn-primary shrink-0">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          Get DIY Ideas
+          {t.getDiyIdeas}
         </button>
       </form>
 
@@ -408,7 +406,7 @@ function ReuseSection({ language }) {
                 </div>
                 <h3 className="mt-3 text-lg font-extrabold text-slate-900">{idea.title}</h3>
                 <p className="mt-1.5 rounded-xl bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                  <strong className="text-slate-800">Need:</strong> {(idea.materials_needed || []).join(", ")}
+                  <strong className="text-slate-800">{t.needLabel}</strong> {(idea.materials_needed || []).join(", ")}
                 </p>
                 <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
                   {(idea.steps || []).map((st, i) => (
@@ -434,7 +432,7 @@ function ReuseSection({ language }) {
   );
 }
 
-function PlanSection({ language }) {
+function PlanSection({ language, t }) {
   const [size, setSize] = useState(4);
   const [space, setSpace] = useState("apartment");
   const [challenges, setChallenges] = useState("plastic snack wrappers, mixing wet and dry waste");
@@ -484,7 +482,7 @@ function PlanSection({ language }) {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-              Family Size
+              {t.familySize}
             </label>
             <input
               type="number"
@@ -497,12 +495,12 @@ function PlanSection({ language }) {
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-              Home Type
+              {t.homeType}
             </label>
             <select value={space} onChange={(e) => setSpace(e.target.value)} className="eco-input">
-              <option value="apartment">Apartment</option>
-              <option value="independent">Independent House</option>
-              <option value="hostel">Hostel / Shared Room</option>
+              <option value="apartment">{t.apartment}</option>
+              <option value="independent">{t.independent}</option>
+              <option value="hostel">{t.hostel}</option>
             </select>
           </div>
           <label className="flex cursor-pointer items-center gap-2.5 self-end rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700">
@@ -512,12 +510,12 @@ function PlanSection({ language }) {
               onChange={(e) => setCompost(e.target.checked)}
               className="h-4 w-4 accent-emerald-600"
             />
-            Interested in composting
+            {t.compostInterest}
           </label>
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
-            Main Challenges
+            {t.mainChallenges}
           </label>
           <input
             value={challenges}
@@ -531,7 +529,7 @@ function PlanSection({ language }) {
           ) : (
             <CalendarCheck className="h-4 w-4" />
           )}
-          Create Household Plan
+          {t.createPlanBtn}
         </button>
       </form>
 
@@ -543,7 +541,7 @@ function PlanSection({ language }) {
             <h3 className="text-xl font-extrabold text-emerald-950">{planRes.title}</h3>
             {planRes.estimated_diversion_target && (
               <span className="eco-pill bg-emerald-100 text-emerald-900">
-                Target: {planRes.estimated_diversion_target}
+                {t.targetLabel} {planRes.estimated_diversion_target}
               </span>
             )}
           </div>
@@ -577,7 +575,7 @@ function PlanSection({ language }) {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl bg-emerald-50/50 p-4">
-              <h4 className="mb-2 text-xs font-bold uppercase text-emerald-900">Daily Routine</h4>
+              <h4 className="mb-2 text-xs font-bold uppercase text-emerald-900">{t.dailyRoutine}</h4>
               <ul className="space-y-1.5 text-sm text-slate-700">
                 {(planRes.daily_routine || []).map((r, i) => (
                   <li key={i} className="flex gap-2">
@@ -588,7 +586,7 @@ function PlanSection({ language }) {
               </ul>
             </div>
             <div className="rounded-2xl bg-sky-50/50 p-4">
-              <h4 className="mb-2 text-xs font-bold uppercase text-sky-900">Weekly & Reduction Goals</h4>
+              <h4 className="mb-2 text-xs font-bold uppercase text-sky-900">{t.weeklyGoals}</h4>
               <ul className="space-y-1.5 text-sm text-slate-700">
                 {[...(planRes.weekly_routine || []), ...(planRes.reduction_goals || [])].map(
                   (r, i) => (
@@ -606,7 +604,7 @@ function PlanSection({ language }) {
 
       {savedPlans.length > 0 && !planRes && (
         <div className="eco-card p-5">
-          <h4 className="mb-3 text-sm font-bold text-slate-800">Saved Household Plans</h4>
+          <h4 className="mb-3 text-sm font-bold text-slate-800">{t.savedPlans}</h4>
           <div className="space-y-2">
             {savedPlans.map((p) => (
               <button
@@ -615,9 +613,9 @@ function PlanSection({ language }) {
                 className="flex w-full items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-left text-sm transition hover:border-emerald-200 hover:bg-emerald-50/50"
               >
                 <span className="font-semibold text-slate-800">
-                  {p.plan_json?.title || `${p.living_space} plan (${p.household_size} people)`}
+                  {p.plan_json?.title || `${p.living_space} plan (${p.household_size})`}
                 </span>
-                <span className="text-xs font-medium text-emerald-700">View →</span>
+                <span className="text-xs font-medium text-emerald-700">{t.viewArrow}</span>
               </button>
             ))}
           </div>

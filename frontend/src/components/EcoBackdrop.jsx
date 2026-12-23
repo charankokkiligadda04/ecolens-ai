@@ -1,26 +1,16 @@
 import { useEffect, useState } from "react";
 import { Droplets, Recycle, ShieldCheck, Sprout } from "lucide-react";
+import { useLanguage } from "../context/LanguageContext";
 
 const SCENES = [
-  {
-    src: "/images/bg-clean-society.jpg",
-    label: "Clean Green Society",
-  },
-  {
-    src: "/images/community-sorting.jpg",
-    label: "Community Recycling Teamwork",
-  },
-  {
-    src: "/images/awareness-reuse.jpg",
-    label: "Reuse & Upcycle Daily",
-  },
-  {
-    src: "/images/hero-eco-bg.jpg",
-    label: "Sustainable Green Living",
-  },
+  { src: "/images/bg-clean-society.jpg", labelKey: "sceneSociety" },
+  { src: "/images/community-sorting.jpg", labelKey: "sceneCommunity" },
+  { src: "/images/awareness-reuse.jpg", labelKey: "sceneReuse" },
+  { src: "/images/hero-eco-bg.jpg", labelKey: "sceneLiving" },
 ];
 
 export function EcoBackdrop() {
+  const { t } = useLanguage();
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -59,7 +49,7 @@ export function EcoBackdrop() {
       {/* Subtle active scene indicator dot bottom-left on desktop */}
       <div className="fixed bottom-4 left-5 hidden items-center gap-1.5 rounded-full bg-white/65 px-3 py-1 text-[10px] font-semibold text-emerald-900/70 backdrop-blur-md ring-1 ring-emerald-950/5 md:flex">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-        <span>{SCENES[activeIdx].label}</span>
+        <span>{t[SCENES[activeIdx].labelKey]}</span>
       </div>
     </div>
   );

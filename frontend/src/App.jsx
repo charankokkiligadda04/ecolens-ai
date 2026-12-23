@@ -1,14 +1,17 @@
 import { useState } from "react";
+import { AuthModal } from "./components/AuthModal";
 import { ChatDrawer } from "./components/ChatDrawer";
 import { EcoBackdrop } from "./components/EcoBackdrop";
 import { Navbar } from "./components/Navbar";
-import { LanguageProvider } from "./context/LanguageContext";
+import { AuthProvider } from "./context/AuthContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import { InsightsPage } from "./pages/InsightsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { ScanPage } from "./pages/ScanPage";
 import { ToolsPage } from "./pages/ToolsPage";
 
 function AppShell() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("scan");
   const [lastResult, setLastResult] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -39,7 +42,7 @@ function AppShell() {
       </main>
 
       <footer className="hidden border-t border-emerald-950/[0.06] py-5 text-center text-xs text-slate-400 md:block">
-        EcoLens AI • Computer Vision + RAG (FAISS) + Groq Cloud + Multilingual Voice
+        {t.footer}
       </footer>
 
       <ChatDrawer
@@ -48,6 +51,8 @@ function AppShell() {
         linkedItem={linkedItem}
         onClearLinked={() => setLinkedItem(null)}
       />
+
+      <AuthModal />
     </div>
   );
 }
@@ -55,7 +60,9 @@ function AppShell() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AppShell />
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
     </LanguageProvider>
   );
 }

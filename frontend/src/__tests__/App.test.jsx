@@ -24,7 +24,7 @@ globalThis.fetch = vi.fn(() =>
 );
 
 describe("EcoLens AI App", () => {
-  it("renders clean 4-tab navigation and Scan hero", () => {
+  it("renders clean 4-tab navigation and Scan hero in English by default", () => {
     render(<App />);
     expect(screen.getAllByText(/EcoLens/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Scan").length).toBeGreaterThan(0);
@@ -32,13 +32,33 @@ describe("EcoLens AI App", () => {
     expect(screen.getAllByText("Insights").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Learn").length).toBeGreaterThan(0);
     expect(screen.getByText(/Drop a waste photo here/i)).toBeInTheDocument();
+    expect(screen.getByText("Sign In")).toBeInTheDocument();
   });
 
-  it("switches UI language to Telugu", () => {
+  it("translates the ENTIRE interface when switching language to Telugu", () => {
     render(<App />);
     const select = screen.getByLabelText("Select language");
     fireEvent.change(select, { target: { value: "te" } });
-    expect(screen.getByText(/చెత్త ఫోటోను ఇక్కడ డ్రాప్ చేయండి/)).toBeInTheDocument();
+    // Every nav tab, hero, dropzone, button & auth label switches to Telugu!
+    expect(screen.getAllByText("స్కాన్").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("టూల్స్").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("నివేదికలు").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("నేర్చుకో").length).toBeGreaterThan(0);
+    expect(screen.getByText("లాగిన్")).toBeInTheDocument();
+    expect(screen.getByText(/చెత్త ఫోటోను ఇక్కడ వేయండి/)).toBeInTheDocument();
+    expect(screen.getByText(/ఆయిల్ ఉన్న పిజ్జా బాక్స్/)).toBeInTheDocument();
+    // Reset back to English for clean isolation
+    fireEvent.change(select, { target: { value: "en" } });
+  });
+
+  it("opens Login / Signup modal and switches between Login and Signup", () => {
+    render(<App />);
+    fireEvent.click(screen.getByText("Sign In"));
+    expect(screen.getByText(/Welcome back to EcoLens AI/i)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText("Sign Up")[0]);
+    expect(screen.getByText(/Create your EcoLens AI account/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Continue as Guest"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("navigates to Learn tab and opens/closes Voice Eco-Chat drawer", () => {

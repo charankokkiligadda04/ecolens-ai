@@ -37,6 +37,13 @@ const BIN_ICONS = {
 
 export function ScanPage({ onAskChat, lastResult, onResultChange }) {
   const { language, t } = useLanguage();
+  const quickExamples = [
+    { text: t.ex1, color: "#10B981" },
+    { text: t.ex2, color: "#F59E0B" },
+    { text: t.ex3, color: "#0EA5E9" },
+    { text: t.ex4, color: "#F43F5E" },
+    { text: t.ex5, color: "#10B981" },
+  ];
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [textInput, setTextInput] = useState("");
@@ -130,13 +137,13 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
         {/* Compact Capability Trust Strip */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-emerald-900/80">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 ring-1 ring-emerald-950/[0.06]">
-            <Camera className="h-3 w-3 text-emerald-600" /> Unseen Image AI
+            <Camera className="h-3 w-3 text-emerald-600" /> {t.trustVision}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 ring-1 ring-emerald-950/[0.06]">
-            <Recycle className="h-3 w-3 text-sky-600" /> 5-Bin Grounded RAG
+            <Recycle className="h-3 w-3 text-sky-600" /> {t.trustRag}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 ring-1 ring-emerald-950/[0.06]">
-            <Mic className="h-3 w-3 text-amber-600" /> Voice in 5 Languages
+            <Mic className="h-3 w-3 text-amber-600" /> {t.trustVoice}
           </span>
         </div>
       </section>
@@ -183,7 +190,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">{t.dropSub}</p>
               <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-900/20 transition group-hover:scale-105">
                 <Camera className="h-3.5 w-3.5" />
-                Upload / Take Photo
+                {t.uploadBtn}
               </div>
               <input
                 ref={fileInputRef}
@@ -206,7 +213,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                   <div className="pointer-events-none absolute inset-0 bg-emerald-950/15 backdrop-blur-[1px]">
                     <div className="absolute left-0 right-0 h-1.5 animate-scan-beam bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_24px_rgba(16,185,129,1)]" />
                     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-emerald-950/80 px-4 py-1.5 text-xs font-semibold text-emerald-100 shadow-lg">
-                      Inspecting image pixels with Vision AI...
+                      {t.analyzingOverlay}
                     </div>
                   </div>
                 )}
@@ -233,7 +240,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                   {loading ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Analyzing pixels...
+                      {t.analyzingPixels}
                     </>
                   ) : (
                     <>
@@ -249,7 +256,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
           {/* Divider */}
           <div className="my-6 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
             <span className="h-px flex-1 bg-gradient-to-r from-transparent to-emerald-900/15" />
-            or describe by text
+            {t.orText}
             <span className="h-px flex-1 bg-gradient-to-l from-transparent to-emerald-900/15" />
           </div>
 
@@ -278,14 +285,14 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
               {loading && !selectedFile ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                "Check Bin"
+                t.checkBin
               )}
             </button>
           </form>
 
           {/* Colored-Dot Quick Example Chips */}
           <div className="mt-3.5 flex flex-wrap justify-center gap-2 sm:justify-start">
-            {QUICK_EXAMPLES.map((ex) => (
+            {quickExamples.map((ex) => (
               <button
                 key={ex.text}
                 type="button"
@@ -304,7 +311,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
 
           {slowNote && (
             <p className="mt-3 text-center text-xs font-semibold text-emerald-700">
-              AI server is waking up or inspecting a detailed photo — hang tight...
+              {t.slowNote}
             </p>
           )}
         </div>
@@ -334,8 +341,10 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <p className={`text-xs font-extrabold ${st.text}`}>{st.label}</p>
-                <p className="mt-0.5 text-[10px] font-medium text-slate-500">{st.short}</p>
+                <p className={`text-xs font-extrabold ${st.text}`}>{t[`cat_${key}`] || st.label}</p>
+                <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                  {t[`cat_${key}_short`] || st.short}
+                </p>
               </div>
             );
           })}
@@ -345,30 +354,30 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
         <div className="space-y-3">
           <div className="text-center">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-emerald-800/75">
-              Why Every Sorted Item Matters
+              {t.whyMatters}
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             {[
               {
                 img: "/images/eco-bins-banner.jpg",
-                badge: "Recycle Smart",
-                title: "Clean Society Starts at Home",
-                desc: "Proper 5-bin sorting keeps neighborhoods spotless and boosts recycling recovery.",
+                badge: t.card1Badge,
+                title: t.card1Title,
+                desc: t.card1Desc,
                 badgeClass: "bg-emerald-600 text-white",
               },
               {
                 img: "/images/awareness-reuse.jpg",
-                badge: "Reuse & Upcycle",
-                title: "Give Everyday Items a Second Life",
-                desc: "Turn glass jars, bottles & cartons into planters, storage & zero-waste helpers.",
+                badge: t.card2Badge,
+                title: t.card2Title,
+                desc: t.card2Desc,
                 badgeClass: "bg-teal-600 text-white",
               },
               {
                 img: "/images/community-sorting.jpg",
-                badge: "Recycle Together",
-                title: "Build a Zero-Waste Community",
-                desc: "Segregating recyclables at home supports waste workers and keeps streets clean.",
+                badge: t.card3Badge,
+                title: t.card3Title,
+                desc: t.card3Desc,
                 badgeClass: "bg-sky-600 text-white",
               },
             ].map((card, i) => (
