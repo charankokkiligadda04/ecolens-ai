@@ -113,14 +113,44 @@ class LLMService:
         if self._langfuse is None:
             return
         try:
-            if hasattr(self._langfuse, "trace"):
-                trace = self._langfuse.trace(name=name, metadata={"model": model, "latency_s": round(latency_s, 3)})
+            usage_details = {"input": prompt_tokens, "output": completion_tokens}
+            # Langfuse v3/v4 SDK (OpenTelemetry observation API)
+            if hasattr(self._langfuse, "start_as_current_observation"):
+                with self._langfuse.start_as_current_observation(
+                    name=name,
+                    as_type="generation",
+                    model=model,
+                    input=input_summary[:2000],
+                    metadata={"latency_s": round(latency_s, 3)},
+                ) as gen:
+                    gen.update(
+                        output=output_text[:4000],
+                        usage_details=usage_details,
+                    )
+                self._langfuse.flush()
+            elif hasattr(self._langfuse, "start_as_current_generation"):
+                with self._langfuse.start_as_current_generation(
+                    name=name,
+                    model=model,
+                    input=input_summary[:2000],
+                    metadata={"latency_s": round(latency_s, 3)},
+                ) as gen:
+                    gen.update(
+                        output=output_text[:4000],
+                        usage_details=usage_details,
+                    )
+                self._langfuse.flush()
+            # Langfuse v2 SDK fallback
+            elif hasattr(self._langfuse, "trace"):
+                trace = self._langfuse.trace(
+                    name=name, metadata={"model": model, "latency_s": round(latency_s, 3)}
+                )
                 trace.generation(
                     name=name,
                     model=model,
                     input=input_summary[:2000],
                     output=output_text[:4000],
-                    usage={"input": prompt_tokens, "output": completion_tokens},
+                    usage=usage_details,
                 )
         except Exception as exc:
             logger.debug("Langfuse trace skipped: %s", exc)
