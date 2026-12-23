@@ -365,10 +365,10 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 badgeClass: "bg-teal-600 text-white",
               },
               {
-                img: "/images/awareness-flood-safety.jpg",
-                badge: "Flood Safety",
-                title: "Plastic-Free Drains Save Streets",
-                desc: "Keeping plastics off roads stops clogged storm drains and urban waterlogging.",
+                img: "/images/community-sorting.jpg",
+                badge: "Recycle Together",
+                title: "Build a Zero-Waste Community",
+                desc: "Segregating recyclables at home supports waste workers and keeps streets clean.",
                 badgeClass: "bg-sky-600 text-white",
               },
             ].map((card, i) => (

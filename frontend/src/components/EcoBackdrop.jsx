@@ -11,12 +11,12 @@ const SCENES = [
     label: "Community Recycling Teamwork",
   },
   {
-    src: "/images/awareness-flood-safety.jpg",
-    label: "Flood-Safe Clean Drains",
-  },
-  {
     src: "/images/awareness-reuse.jpg",
     label: "Reuse & Upcycle Daily",
+  },
+  {
+    src: "/images/hero-eco-bg.jpg",
+    label: "Sustainable Green Living",
   },
 ];
 
