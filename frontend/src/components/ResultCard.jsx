@@ -264,6 +264,117 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
           </button>
         </div>
 
+        {/* TOP ANNOTATED PHOTO — Color-Coded Numbered Dots directly on detected items! */}
+        {previewUrl && (
+          <div className="mb-5 rounded-2xl border border-slate-200/90 bg-gradient-to-b from-slate-50 to-white p-3 sm:p-4">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                {t.visualMapTitle} ({items.length})
+              </span>
+              {/* Color Legend matching the exact dot colors on the photo */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeGroups.map((gk) => {
+                  const gm = GROUP_META[gk] || GROUP_META.other;
+                  return (
+                    <span
+                      key={`leg-${gk}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full ring-1 ring-white shadow-sm"
+                        style={{ backgroundColor: gm.color }}
+                      />
+                      {t[`grp_${gk}`] || gk}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-md">
+              <img
+                src={previewUrl}
+                alt="Uploaded waste photo with category dots"
+                className="block max-h-[420px] w-auto max-w-full object-contain"
+              />
+              {items.map((item, idx) => {
+                const gk = resolveGroupKey(item);
+                const gm = GROUP_META[gk] || GROUP_META.other;
+                const st = getCategoryStyle(item.category);
+                const active = selectedIdx === idx;
+                const dimmed = selectedIdx !== null && !active;
+
+                let cx = null;
+                let cy = null;
+                if (Array.isArray(item.point) && item.point.length === 2) {
+                  [cx, cy] = item.point;
+                } else if (Array.isArray(item.bbox) && item.bbox.length === 4) {
+                  cx = (item.bbox[0] + item.bbox[2]) / 2;
+                  cy = (item.bbox[1] + item.bbox[3]) / 2;
+                }
+                if (cx === null || cy === null) return null;
+
+                return (
+                  <button
+                    key={`dot-${idx}`}
+                    type="button"
+                    onClick={() => handleCardClick(idx)}
+                    onMouseEnter={() => onSelect(idx)}
+                    onMouseLeave={() => onSelect(null)}
+                    title={`${idx + 1}. ${item.item_name} • ${t[`grp_${gk}`] || gk} (${t[`cat_${item.category}`] || st.label})`}
+                    style={{
+                      left: `${cx}%`,
+                      top: `${cy}%`,
+                      backgroundColor: gm.color,
+                      opacity: dimmed ? 0.35 : 1,
+                    }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-125 focus:outline-none ${
+                      active ? "z-30 scale-125 ring-4 ring-white" : "z-20"
+                    }`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+            {/* Compact Numbered Color-Dot Index with Exact Item Names */}
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {items.map((item, idx) => {
+                const gk = resolveGroupKey(item);
+                const gm = GROUP_META[gk] || GROUP_META.other;
+                const active = selectedIdx === idx;
+                return (
+                  <button
+                    key={`chip-${idx}`}
+                    type="button"
+                    onClick={() => handleCardClick(idx)}
+                    onMouseEnter={() => onSelect(idx)}
+                    onMouseLeave={() => onSelect(null)}
+                    style={
+                      active
+                        ? { borderColor: gm.color, backgroundColor: `${gm.color}18` }
+                        : { borderColor: `${gm.color}45` }
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:shadow"
+                  >
+                    <span
+                      style={{ backgroundColor: gm.color }}
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold text-white"
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="max-w-[160px] truncate">{item.item_name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-center text-[10px] font-medium text-slate-500">
+              {t.clickToHighlight}
+            </p>
+          </div>
+        )}
+
         {/* Category-Grouped Colored Boxes (exact infographic style!) */}
         <div className={`grid gap-4 ${activeGroups.length === 1 ? "grid-cols-1" : "md:grid-cols-2"}`}>
           {activeGroups.map((gk) => {
@@ -307,7 +418,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                         className={`group flex flex-col overflow-hidden rounded-xl border bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
                           active ? "ring-2 shadow-md" : "border-slate-200/80"
                         }`}
-                        style={active ? { borderColor: st.color, boxShadow: `0 0 0 2px ${st.color}40` } : undefined}
+                        style={active ? { borderColor: gm.color, boxShadow: `0 0 0 2px ${gm.color}40` } : undefined}
                       >
                         <div className="relative w-full">
                           <CroppedItemThumb
@@ -317,11 +428,11 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                             material={item.material}
                             category={item.category}
                             isEwaste={item.is_ewaste}
-                            color={st.color}
+                            color={gm.color}
                           />
                           <span
-                            style={{ backgroundColor: st.color }}
-                            className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white shadow ring-2 ring-white"
+                            style={{ backgroundColor: gm.color }}
+                            className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow ring-2 ring-white"
                           >
                             {idx + 1}
                           </span>
@@ -355,91 +466,6 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
             );
           })}
         </div>
-
-        {/* Original Uploaded Photo with Numbered Bounding Box Pins (collapsible side-by-side reference) */}
-        {previewUrl && (
-          <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 sm:p-4">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
-                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                {t.visualMapTitle} ({items.length})
-              </span>
-              <span className="text-[10px] font-medium text-slate-500">{t.clickToHighlight}</span>
-            </div>
-            <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-inner">
-              <img
-                src={previewUrl}
-                alt="Analyzed waste map"
-                className="block max-h-[340px] w-auto max-w-full object-contain"
-              />
-              {items.map((item, idx) => {
-                const st = getCategoryStyle(item.category);
-                const active = selectedIdx === idx;
-                const dimmed = selectedIdx !== null && !active;
-                const hasBbox =
-                  Array.isArray(item.bbox) &&
-                  item.bbox.length === 4 &&
-                  item.bbox[2] > item.bbox[0] &&
-                  item.bbox[3] > item.bbox[1];
-                if (!hasBbox) return null;
-                const [x1, y1, x2, y2] = item.bbox;
-                const bw = x2 - x1;
-                const bh = y2 - y1;
-                // Wide boxes render as crisp centered numbered pins so mixed piles never look cluttered!
-                if (bw > 48 || bh > 48) {
-                  const cx = (x1 + x2) / 2;
-                  const cy = (y1 + y2) / 2;
-                  return (
-                    <button
-                      key={`pin-${idx}`}
-                      type="button"
-                      onClick={() => handleCardClick(idx)}
-                      title={`${idx + 1}. ${item.item_name}`}
-                      style={{
-                        left: `${cx}%`,
-                        top: `${cy}%`,
-                        backgroundColor: st.color,
-                        opacity: dimmed ? 0.35 : 1,
-                      }}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow-md ring-2 ring-white transition hover:scale-125 focus:outline-none ${
-                        active ? "z-30 scale-125" : "z-20"
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                }
-                return (
-                  <button
-                    key={`box-${idx}`}
-                    type="button"
-                    onClick={() => handleCardClick(idx)}
-                    title={`${idx + 1}. ${item.item_name}`}
-                    style={{
-                      left: `${x1}%`,
-                      top: `${y1}%`,
-                      width: `${Math.max(8, bw)}%`,
-                      height: `${Math.max(8, bh)}%`,
-                      borderColor: st.color,
-                      backgroundColor: active ? `${st.color}30` : `${st.color}12`,
-                      opacity: dimmed ? 0.3 : 1,
-                    }}
-                    className={`absolute rounded-lg border-2 transition-all duration-200 focus:outline-none ${
-                      active ? "z-20 ring-2 ring-white shadow-lg" : "z-10 hover:z-20"
-                    }`}
-                  >
-                    <span
-                      style={{ backgroundColor: st.color }}
-                      className="absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white shadow ring-2 ring-white"
-                    >
-                      {idx + 1}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -168,6 +168,18 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         except (TypeError, ValueError):
             bbox = None
 
+    # Optional normalized point [x, y] directly ON the item (0..100%)
+    point: list[float] | None = None
+    raw_pt = raw.get("point")
+    if isinstance(raw_pt, (list, tuple)) and len(raw_pt) == 2:
+        try:
+            px, py = max(2.0, min(98.0, float(raw_pt[0]))), max(2.0, min(98.0, float(raw_pt[1])))
+            point = [round(px, 1), round(py, 1)]
+        except (TypeError, ValueError):
+            point = None
+    if point is None and bbox is not None:
+        point = [round((bbox[0] + bbox[2]) / 2, 1), round((bbox[1] + bbox[3]) / 2, 1)]
+
     return ClassifiedItem(
         item_name=str(raw.get("item_name") or "Unknown item"),
         material=str(raw.get("material") or "mixed"),
@@ -185,6 +197,7 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         is_ewaste=is_ewaste,
         safety_warning=str(safety) if safety else None,
         bbox=bbox,
+        point=point,
     )
 
 
@@ -207,7 +220,8 @@ def _classification_schema_instructions(lang: str) -> str:
       "waste_reduction_tip": "one practical way to generate less of this waste",
       "is_ewaste": false,
       "safety_warning": "required warning for e-waste, batteries, sharp glass, or hazardous items; else null",
-      "bbox": [10, 20, 45, 60]
+      "bbox": [10, 20, 45, 60],
+      "point": [27, 40]
     }}
   ]
 }}
@@ -265,13 +279,13 @@ class WasteService:
             "'Plastic cups / food containers', 'Banana peel / fruit scraps', 'Aluminum soda can', "
             "'Broken glass bottle', 'AA battery', 'Soiled paper / tissue' accurately!\n"
             "Order them from largest/most dominant in the photo to smallest.\n"
-            "For EACH item, estimate a TIGHT bounding box `bbox: [x1, y1, x2, y2]` "
-            "(integers 0..100 for left, top, right, bottom) around ONE representative visible example of that item "
-            "(typically 10-35% wide/tall — NEVER draw a giant box around the whole waste pile!).\n"
+            "For EACH item, give BOTH:\n"
+            "- `point: [x, y]` — integer coordinates (0..100% width, height) placing a dot DIRECTLY ON that exact visible item (e.g., center of the bottle, banana peel, can, bag, glass, battery).\n"
+            "- `bbox: [x1, y1, x2, y2]` — a TIGHT bounding box (0..100%) around ONE representative visible example of that item (typically 10-35% wide/tall — NEVER draw a giant box around the whole waste pile!).\n"
             "Record exact material and physical condition (clean, dry, wet, greasy, foil-lined, multi-layer, bruised, broken, swollen, rusted).\n"
             'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
             '"needs_retake": bool, "retake_message": str|null, '
-            '"detected": [{"item_name": str, "material": str, "condition": str, "bbox": [int, int, int, int]}]}'
+            '"detected": [{"item_name": str, "material": str, "condition": str, "point": [int, int], "bbox": [int, int, int, int]}]}'
         )
         raw_detect = llm_service.analyze_image(
             image_bytes,
@@ -374,7 +388,7 @@ class WasteService:
         )
         cls_json = extract_json(raw_cls)
         raw_items = cls_json.get("items") or []
-        # Backfill bbox & run deterministic safety-net bin verification (works in ALL 5 languages!)
+        # Backfill bbox/point & run deterministic safety-net bin verification (works in ALL 5 languages!)
         for idx, it in enumerate(raw_items):
             eng_hint = ""
             if idx < len(detected_list):
@@ -382,6 +396,8 @@ class WasteService:
                 eng_hint = f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
                 if not it.get("bbox") and d.get("bbox"):
                     it["bbox"] = d["bbox"]
+                if not it.get("point") and d.get("point"):
+                    it["point"] = d["point"]
             _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
 

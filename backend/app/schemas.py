@@ -39,6 +39,7 @@ class ClassifiedItem(BaseModel):
     is_ewaste: bool = False
     safety_warning: str | None = None
     bbox: list[float] | None = None
+    point: list[float] | None = None
 
 
 class ClassificationResponse(BaseModel):
