@@ -82,7 +82,10 @@ function CroppedItemThumb({ src, bbox, material, category, color }) {
     setThumbUrl(null);
     if (!src || !Array.isArray(bbox) || bbox.length !== 4) return;
     const [x1, y1, x2, y2] = bbox;
-    if (x2 <= x1 + 2 || y2 <= y1 + 2) return;
+    const bw = x2 - x1;
+    const bh = y2 - y1;
+    // Only crop if the box is actually tight & focused on a specific item (avoid repeating the whole pile!)
+    if (bw < 6 || bh < 6 || bw > 48 || bh > 48) return;
 
     let cancelled = false;
     const img = new Image();
@@ -93,29 +96,27 @@ function CroppedItemThumb({ src, bbox, material, category, color }) {
         const iw = img.naturalWidth || img.width;
         const ih = img.naturalHeight || img.height;
         if (!iw || !ih) return;
-        // Slight padding so cropped item looks natural and framed
-        const padX = Math.max(2, (x2 - x1) * 0.08);
-        const padY = Math.max(2, (y2 - y1) * 0.08);
+        const padX = Math.max(1.5, bw * 0.06);
+        const padY = Math.max(1.5, bh * 0.06);
         const sx = Math.max(0, ((x1 - padX) / 100) * iw);
         const sy = Math.max(0, ((y1 - padY) / 100) * ih);
-        const sw = Math.min(iw - sx, ((x2 - x1 + padX * 2) / 100) * iw);
-        const sh = Math.min(ih - sy, ((y2 - y1 + padY * 2) / 100) * ih);
+        const sw = Math.min(iw - sx, ((bw + padX * 2) / 100) * iw);
+        const sh = Math.min(ih - sy, ((bh + padY * 2) / 100) * ih);
         if (sw < 16 || sh < 16) return;
 
         const canvas = document.createElement("canvas");
-        canvas.width = 160;
+        canvas.width = 180;
         canvas.height = 120;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Aspect-fit crop nicely centered
         const scale = Math.min(canvas.width / sw, canvas.height / sh);
         const dw = sw * scale;
         const dh = sh * scale;
         ctx.drawImage(img, sx, sy, sw, sh, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
-        setThumbUrl(canvas.toDataURL("image/jpeg", 0.85));
+        setThumbUrl(canvas.toDataURL("image/jpeg", 0.88));
       } catch {
         setThumbUrl(null);
       }
@@ -129,17 +130,17 @@ function CroppedItemThumb({ src, bbox, material, category, color }) {
   if (thumbUrl) {
     return (
       <div
-        className="relative h-20 w-full overflow-hidden rounded-xl border bg-slate-50"
+        className="relative h-24 w-full overflow-hidden rounded-xl border bg-slate-50"
         style={{ borderColor: `${color}35` }}
       >
-        <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+        <img src={thumbUrl} alt="" className="h-full w-full object-contain" />
       </div>
     );
   }
 
   return (
     <div
-      className="flex h-20 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-slate-50 to-white"
+      className="flex h-20 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-slate-50 via-white to-slate-50"
       style={{ borderColor: `${color}30` }}
     >
       <MaterialIcon material={resolveMaterialKey(material, category)} className="h-14 w-14 drop-shadow-sm" />
@@ -160,31 +161,40 @@ const GROUP_META = {
 
 function resolveGroupKey(item) {
   const cat = String(item.category || "").toLowerCase();
-  const mat = `${item.material || ""} ${item.item_name || ""}`.toLowerCase();
-  if (cat === "electronic" || item.is_ewaste || /battery|charger|cable|bulb|cfl|led|pcb|phone|e-waste/.test(mat)) {
+  const mat = String(item.material || "").toLowerCase();
+  const name = String(item.item_name || "").toLowerCase();
+  const both = `${mat} ${name}`;
+
+  // 1. Strict safety categories first
+  if (cat === "electronic" || item.is_ewaste || /battery|batteries|charger|cable|bulb|cfl|led|pcb|phone|earbud|e-waste/.test(both)) {
     return "electronic";
   }
-  if (cat === "hazardous" || /syringe|medicine|tablet|acid|paint|pesticide|bleach|chemical|lighter|aerosol/.test(mat)) {
+  if (cat === "hazardous" || /syringe|needle|medicine|tablet|acid|paint|pesticide|bleach|chemical|lighter|aerosol|medical/.test(both)) {
     return "hazardous";
   }
-  if (cat === "biodegradable" || /organic|banana|fruit|veg|food|peel|bread|leaf|leaves|flower|tea|coffee|egg/.test(mat)) {
-    return "organic";
-  }
-  if (/metal|aluminum|aluminium|steel|tin|foil|can\b/.test(mat)) {
+
+  // 2. Specific physical materials BEFORE generic words like "food" (fixes "Metal food cans" & "Plastic food containers"!)
+  if (/metal|aluminum|aluminium|steel|tin|foil|soda can|beverage can|\bcan\b|\bcans\b/.test(both)) {
     return "metal";
   }
-  if (/glass|mirror/.test(mat)) {
+  if (/\bglass\b|mirror|amber bottle/.test(both)) {
     return "glass";
   }
-  if (/paper|cardboard|newspaper|tissue|carton|cupboard|roll/.test(mat)) {
+  if (/paper|cardboard|newspaper|carton|cupboard|roll|corrugated|box\b/.test(both)) {
     return "paper";
   }
-  if (/plastic|pet\b|hdpe|ldpe|bottle|bag|cover|wrapper|pouch|cutlery|straw|cup|container/.test(mat) && cat !== "residual") {
+  if (/plastic|pet\b|hdpe|ldpe|poly|bag\b|bags\b|cover\b|covers\b|wrapper|pouch|cutlery|straw|bottle|caps\b|container/.test(both)) {
     return "plastic";
   }
-  if (cat === "residual") {
-    return /wrapper|cutlery|straw|plastic|poly|bag|cover/.test(mat) ? "plastic" : "other";
+
+  // 3. Organic / biodegradable ONLY for true food scraps & plant matter
+  if (
+    cat === "biodegradable" ||
+    /organic|biodegradable|food scrap|food waste|leftover|banana|fruit|veg|peel|bread|leaf|leaves|flower|tea|coffee|egg|compost/.test(both)
+  ) {
+    return "organic";
   }
+
   return "other";
 }
 
@@ -274,14 +284,10 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   </span>
                 </div>
 
-                {/* Cropped Real Items inside the Category Box */}
+                {/* Roomy item cards inside the Category Box (full name, bin, dispose & recycle/reuse) */}
                 <div
                   className={`grid gap-2.5 p-3 ${
-                    entries.length === 1
-                      ? "grid-cols-1"
-                      : entries.length === 2
-                      ? "grid-cols-2"
-                      : "grid-cols-2 sm:grid-cols-3"
+                    entries.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
                   }`}
                 >
                   {entries.map(({ item, idx }) => {
@@ -294,7 +300,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                         onClick={() => handleCardClick(idx)}
                         onMouseEnter={() => onSelect(idx)}
                         onMouseLeave={() => onSelect(null)}
-                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
+                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
                           active ? "ring-2 shadow-md" : "border-slate-200/80"
                         }`}
                         style={active ? { borderColor: st.color, boxShadow: `0 0 0 2px ${st.color}40` } : undefined}
@@ -314,18 +320,27 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                             {idx + 1}
                           </span>
                         </div>
-                        <p className="mt-2 line-clamp-1 text-xs font-extrabold text-slate-900">
+                        <p className="mt-2 line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
                           {item.item_name}
                         </p>
                         <span
-                          className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold text-white"
+                          className="mt-1 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
                           style={{ backgroundColor: st.color }}
                         >
-                          {t[`cat_${item.category}`] || st.label}
+                          {item.bin_label || t[`cat_${item.category}`] || st.label}
                         </span>
-                        <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-slate-600">
-                          {item.disposal_steps?.[0] || item.explanation}
-                        </p>
+                        <div className="mt-1.5 w-full space-y-1 border-t border-slate-100 pt-1.5 text-[10px] leading-snug text-slate-600">
+                          <p className="line-clamp-2">
+                            <strong className="text-slate-800">{t.disposeShort}:</strong>{" "}
+                            {item.disposal_steps?.[0] || item.explanation}
+                          </p>
+                          {(item.recycling_reuse_tips?.[0] || item.waste_reduction_tip) && (
+                            <p className="line-clamp-2">
+                              <strong className="text-emerald-800">{t.recycleShort}:</strong>{" "}
+                              {item.recycling_reuse_tips?.[0] || item.waste_reduction_tip}
+                            </p>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
@@ -362,6 +377,32 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   item.bbox[3] > item.bbox[1];
                 if (!hasBbox) return null;
                 const [x1, y1, x2, y2] = item.bbox;
+                const bw = x2 - x1;
+                const bh = y2 - y1;
+                // Wide boxes render as crisp centered numbered pins so mixed piles never look cluttered!
+                if (bw > 48 || bh > 48) {
+                  const cx = (x1 + x2) / 2;
+                  const cy = (y1 + y2) / 2;
+                  return (
+                    <button
+                      key={`pin-${idx}`}
+                      type="button"
+                      onClick={() => handleCardClick(idx)}
+                      title={`${idx + 1}. ${item.item_name}`}
+                      style={{
+                        left: `${cx}%`,
+                        top: `${cy}%`,
+                        backgroundColor: st.color,
+                        opacity: dimmed ? 0.35 : 1,
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow-md ring-2 ring-white transition hover:scale-125 focus:outline-none ${
+                        active ? "z-30 scale-125" : "z-20"
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                }
                 return (
                   <button
                     key={`box-${idx}`}
@@ -371,8 +412,8 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                     style={{
                       left: `${x1}%`,
                       top: `${y1}%`,
-                      width: `${Math.max(8, x2 - x1)}%`,
-                      height: `${Math.max(8, y2 - y1)}%`,
+                      width: `${Math.max(8, bw)}%`,
+                      height: `${Math.max(8, bh)}%`,
                       borderColor: st.color,
                       backgroundColor: active ? `${st.color}30` : `${st.color}12`,
                       opacity: dimmed ? 0.3 : 1,
@@ -437,7 +478,7 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
             id={`eco-item-${idx}`}
             key={`${item.item_name}-${idx}`}
             style={{ animationDelay: `${idx * 70}ms` }}
-            className={`eco-card animate-fade-up overflow-hidden ring-1 transition-all ${
+            className={`eco-card scroll-mt-24 animate-fade-up overflow-hidden ring-1 transition-all ${
               isSelected ? "ring-2 ring-emerald-500 shadow-lg" : style.ring
             }`}
           >

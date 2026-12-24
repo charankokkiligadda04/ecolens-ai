@@ -265,8 +265,9 @@ class WasteService:
             "'Plastic cups / food containers', 'Banana peel / fruit scraps', 'Aluminum soda can', "
             "'Broken glass bottle', 'AA battery', 'Soiled paper / tissue' accurately!\n"
             "Order them from largest/most dominant in the photo to smallest.\n"
-            "For EACH item, estimate an approximate normalized bounding box `bbox: [x1, y1, x2, y2]` "
-            "as integers from 0 to 100 (percentage of image width/height: left, top, right, bottom) pointing to where that item sits in the photo.\n"
+            "For EACH item, estimate a TIGHT bounding box `bbox: [x1, y1, x2, y2]` "
+            "(integers 0..100 for left, top, right, bottom) around ONE representative visible example of that item "
+            "(typically 10-35% wide/tall — NEVER draw a giant box around the whole waste pile!).\n"
             "Record exact material and physical condition (clean, dry, wet, greasy, foil-lined, multi-layer, bruised, broken, swollen, rusted).\n"
             'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
             '"needs_retake": bool, "retake_message": str|null, '
