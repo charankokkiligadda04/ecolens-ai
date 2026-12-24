@@ -367,7 +367,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
       </section>
 
       {/* Error & Live Result */}
-      <div className="mx-auto max-w-3xl space-y-5">
+      <div className="mx-auto max-w-5xl space-y-5">
         <ErrorBanner
           error={error}
           onRetry={selectedFile ? runImageClassify : () => runTextClassify()}

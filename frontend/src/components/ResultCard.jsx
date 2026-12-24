@@ -419,15 +419,26 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
           </div>
         )}
 
-        {/* Category-Grouped Colored Boxes (exact infographic style!) */}
-        <div className={`grid gap-4 ${activeGroups.length === 1 ? "grid-cols-1" : "md:grid-cols-2"}`}>
+        {/* Category-Grouped Colored Boxes — smart balanced widths with ZERO empty white space! */}
+        <div className="grid items-start gap-4 md:grid-cols-2">
           {activeGroups.map((gk) => {
             const gm = GROUP_META[gk] || GROUP_META.other;
             const entries = grouped[gk];
+            const isLarge = entries.length >= 3 || activeGroups.length === 1;
+            const innerGrid =
+              entries.length === 1
+                ? "grid-cols-1"
+                : entries.length === 2
+                ? "grid-cols-1 sm:grid-cols-2"
+                : entries.length === 3
+                ? "grid-cols-1 sm:grid-cols-3"
+                : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
             return (
               <div
                 key={gk}
-                className="overflow-hidden rounded-[1.5rem] border-[3px] bg-white shadow-sm"
+                className={`overflow-hidden rounded-[1.5rem] border-[2.5px] bg-white shadow-sm ${
+                  isLarge ? "md:col-span-2" : ""
+                }`}
                 style={{ borderColor: gm.color }}
               >
                 {/* Solid Colored Pill Header */}
@@ -435,7 +446,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   className="flex items-center justify-between px-4 py-2 text-white"
                   style={{ backgroundColor: gm.color }}
                 >
-                  <h4 className="text-base font-extrabold tracking-tight sm:text-lg">
+                  <h4 className="text-sm font-extrabold tracking-tight sm:text-base">
                     {t[`grp_${gk}`] || gk}
                   </h4>
                   <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs font-bold">
@@ -443,15 +454,14 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   </span>
                 </div>
 
-                {/* Roomy item cards inside the Category Box (full name, bin, dispose & recycle/reuse) */}
-                <div
-                  className={`grid gap-2.5 p-3 ${
-                    entries.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
-                  }`}
-                >
+                {/* Evenly-aligned item cards inside the Category Box */}
+                <div className={`grid gap-3 p-3.5 ${innerGrid}`}>
                   {entries.map(({ item, idx }) => {
                     const st = getCategoryStyle(item.category);
                     const active = selectedIdx === idx;
+                    const shortBin = String(item.bin_label || t[`cat_${item.category}`] || st.label)
+                      .split("(")[0]
+                      .trim();
                     return (
                       <button
                         key={`g-item-${idx}`}
@@ -459,7 +469,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                         onClick={() => handleCardClick(idx)}
                         onMouseEnter={() => onSelect(idx)}
                         onMouseLeave={() => onSelect(null)}
-                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
+                        className={`group flex h-full flex-col overflow-hidden rounded-xl border bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
                           active ? "ring-2 shadow-md" : "border-slate-200/80"
                         }`}
                         style={active ? { borderColor: gm.color, boxShadow: `0 0 0 2px ${gm.color}40` } : undefined}
@@ -483,16 +493,17 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                             {idx + 1}
                           </span>
                         </div>
-                        <p className="mt-2 line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
+                        <p className="mt-2.5 line-clamp-2 text-xs font-extrabold leading-snug text-slate-900">
                           {item.item_name}
                         </p>
                         <span
-                          className="mt-1 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                          title={item.bin_label}
+                          className="mt-1.5 inline-flex w-fit max-w-full items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
                           style={{ backgroundColor: st.color }}
                         >
-                          {item.bin_label || t[`cat_${item.category}`] || st.label}
+                          {shortBin}
                         </span>
-                        <div className="mt-1.5 w-full space-y-1 border-t border-slate-100 pt-1.5 text-[10px] leading-snug text-slate-600">
+                        <div className="mt-2 flex-1 space-y-1 border-t border-slate-100 pt-2 text-[10.5px] leading-snug text-slate-600">
                           <p className="line-clamp-2">
                             <strong className="text-slate-800">{t.disposeShort}:</strong>{" "}
                             {item.disposal_steps?.[0] || item.explanation}
@@ -556,7 +567,7 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
             id={`eco-item-${idx}`}
             key={`${item.item_name}-${idx}`}
             style={{ animationDelay: `${idx * 70}ms` }}
-            className={`eco-card scroll-mt-24 animate-fade-up overflow-hidden ring-1 transition-all ${
+            className={`eco-card mx-auto max-w-3xl scroll-mt-24 animate-fade-up overflow-hidden ring-1 transition-all ${
               isSelected ? "ring-2 ring-emerald-500 shadow-lg" : style.ring
             }`}
           >
