@@ -165,14 +165,28 @@ class WasteService:
 
         # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image!)
         detect_prompt = (
-            "Inspect this image carefully. Identify the MOST prominent waste/household items visible "
+            "Inspect this image carefully and decide FIRST whether it actually shows waste, "
+            "recycling, packaging, food scraps, broken/old household items, batteries, bulbs, "
+            "e-waste, medical/chemical waste, or a waste-sorting scene.\n"
+            "STRICT NON-WASTE CHECK:\n"
+            "- If the image is blurry, pitch dark, blank, OR shows an UNRELATED non-waste subject "
+            "(for example: a person/selfie/portrait, animal/pet, car/bike/vehicle, building/room, "
+            "park/landscape/sky/nature scenery, software/website/dashboard screenshot, text document, "
+            "meme/cartoon/logo, or clean non-waste object with no disposal/recycling context), set "
+            "`is_waste_related`: false, `needs_retake`: true, `detected`: [], and write "
+            f"`retake_message` ENTIRELY in {lang_label} that: "
+            "(1) clearly states WHAT the image actually shows (e.g., a website dashboard, a car, a person, a landscape), "
+            "(2) explains that it is not a waste/recycling item, and "
+            "(3) politely asks the user to upload a waste-related image (such as plastic bottles, food scraps, cardboard, batteries, or e-waste).\n"
+            "- If the image IS waste-related, set `is_waste_related`: true, `needs_retake`: false, "
+            "`retake_message`: null, and list the MOST prominent waste/household items visible "
             "(even unusual/unseen items), ORDERED from largest/most dominant in the photo to smallest. "
             "If the photo shows a large mixed pile of similar items (e.g., many vegetables, fruits, and bread), "
             "group them accurately (e.g., 'Mixed vegetables (peppers, eggplants, cabbage, tomatoes, spring onions)', "
             "'Fruits', 'Bread and bakery scraps') rather than letting one minor item dominate.\n"
-            "Also record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted), "
-            "and whether the photo is too blurry/dark/empty to identify waste.\n"
-            'Return ONLY JSON: {"needs_retake": bool, "retake_message": str|null, '
+            "Record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted).\n"
+            'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
+            '"needs_retake": bool, "retake_message": str|null, '
             '"detected": [{"item_name": str, "material": str, "condition": str}]}'
         )
         raw_detect = llm_service.analyze_image(
@@ -181,17 +195,58 @@ class WasteService:
             detect_prompt,
             system_prompt=(
                 "You are an expert computer-vision waste identification system. "
-                "Analyze only what is actually visible in the pixels. Never fabricate items."
+                "Analyze only what is actually visible in the pixels. Never fabricate waste items "
+                "if the image is unrelated, blurry, or non-waste."
             ),
-            max_tokens=600,
+            max_tokens=700,
             trace_name="vision-detect-items",
         )
         detect_json = extract_json(raw_detect)
 
-        if detect_json.get("needs_retake") or not detect_json.get("detected"):
-            msg = detect_json.get("retake_message") or (
-                "The image is unclear or no waste item was found. Please take a well-lit close-up photo."
-            )
+        is_waste = detect_json.get("is_waste_related", True)
+        if (
+            is_waste is False
+            or detect_json.get("needs_retake")
+            or not detect_json.get("detected")
+        ):
+            scene = str(detect_json.get("scene_description") or "").strip()
+            msg = detect_json.get("retake_message")
+            if not msg:
+                fallback_by_lang = {
+                    "te": (
+                        f"ఈ చిత్రంలో '{scene}' కనిపిస్తోంది, ఇది చెత్త లేదా రీసైక్లింగ్ వస్తువు కాదు. "
+                        "దయచేసి చెత్త సంబంధిత ఫోటోను (ప్లాస్టిక్ బాటిల్, ఆహార వ్యర్థాలు, కార్డ్‌బోర్డ్, బ్యాటరీ లేదా ఇ-వ్యర్థాలు) అప్‌లోడ్ చేయండి."
+                        if scene
+                        else "ఈ చిత్రం స్పష్టంగా లేదు లేదా చెత్త వస్తువు కనిపించలేదు. దయచేసి స్పష్టమైన చెత్త సంబంధిత ఫోటోను అప్‌లోడ్ చేయండి."
+                    ),
+                    "hi": (
+                        f"इस छवि में '{scene}' दिखाई दे रहा है, जो कचरा या रीसाइक्लिंग वस्तु नहीं है। "
+                        "कृपया कचरे से संबंधित फोटो (प्लास्टिक बोतल, भोजन अपशिष्ट, गत्ता, बैटरी या ई-कचरा) अपलोड करें।"
+                        if scene
+                        else "छवि स्पष्ट नहीं है या कोई कचरा वस्तु नहीं मिली। कृपया साफ कचरे से संबंधित फोटो अपलोड करें।"
+                    ),
+                    "ta": (
+                        f"இந்தப் படத்தில் '{scene}' தெரிகிறது; இது கழிவு அல்லது மறுசுழற்சி பொருள் அல்ல. "
+                        "தயவுசெய்து கழிவு தொடர்பான புகைப்படத்தை (பிளாஸ்டிக் பாட்டில், உணவுக் கழிவு, அட்டை, பேட்டரி) பதிவேற்றவும்."
+                        if scene
+                        else "படம் தெளிவாக இல்லை அல்லது கழிவுப் பொருள் எதுவும் இல்லை. தயவுசெய்து தெளிவான கழிவுப் படத்தை பதிவேற்றவும்."
+                    ),
+                    "kn": (
+                        f"ಈ ಚಿತ್ರದಲ್ಲಿ '{scene}' ಕಾಣುತ್ತಿದೆ; ಇದು ಕಸ ಅಥವಾ ಮರುಬಳಕೆ ವಸ್ತುವಲ್ಲ. "
+                        "ದಯವಿಟ್ಟು ಕಸಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಫೋಟೋವನ್ನು (ಪ್ಲಾಸ್ಟಿಕ್ ಬಾಟಲಿ, ಆಹಾರ ತ್ಯಾಜ್ಯ, ರಟ್ಟು, ಬ್ಯಾಟರಿ) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ."
+                        if scene
+                        else "ಚಿತ್ರ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ ಅಥವಾ ಯಾವುದೇ ಕಸದ ವಸ್ತು ಕಾಣಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟವಾದ ಕಸದ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ."
+                    ),
+                }
+                msg = fallback_by_lang.get(
+                    lang,
+                    (
+                        f"This image appears to show {scene}, which is not a waste or recycling item. "
+                        "Please upload a waste-related photo (e.g., plastic bottle, food scraps, cardboard, battery, or e-waste)."
+                        if scene
+                        else "The image is unclear or no waste item was found. Please upload a clear waste-related photo."
+                    ),
+                )
             return ClassificationResponse(
                 id=None,
                 input_type="image",
