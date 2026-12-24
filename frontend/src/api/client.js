@@ -74,8 +74,11 @@ async function request(path, options = {}) {
   try {
     response = await fetch(url, { ...options, headers });
   } catch {
+    const isLocal = /localhost|127\.0\.0\.1/.test(API_BASE);
     throw new ApiError(
-      "Could not reach the EcoLens backend server. Make sure FastAPI is running on localhost:8000.",
+      isLocal
+        ? "Could not reach the EcoLens backend server. Make sure FastAPI is running on localhost:8000."
+        : "The live AI server is waking up (free tier takes ~30–50 seconds after being idle). Please wait a moment and try again.",
       0,
       "NETWORK_ERROR"
     );

@@ -10,10 +10,28 @@ export function Navbar({ activeTab, onChangeTab }) {
   const [aiOnline, setAiOnline] = useState(null);
 
   useEffect(() => {
-    api
-      .health()
-      .then((res) => setAiOnline(Boolean(res?.groq_configured)))
-      .catch(() => setAiOnline(false));
+    let active = true;
+    let timer = null;
+    const checkHealth = (attempt = 0) => {
+      api
+        .health()
+        .then((res) => {
+          if (active) setAiOnline(Boolean(res?.groq_configured));
+        })
+        .catch(() => {
+          if (!active) return;
+          setAiOnline(false);
+          // Retry gently while Render free-tier wakes up (~30–50s cold start)
+          if (attempt < 5) {
+            timer = setTimeout(() => checkHealth(attempt + 1), 10000);
+          }
+        });
+    };
+    checkHealth();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   const tabs = [
