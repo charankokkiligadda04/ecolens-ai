@@ -167,6 +167,19 @@ class LLMService:
         LLM_ERRORS_TOTAL.labels(status=label).inc()
         return LLMCallError(f"AI service error: {msg}")
 
+    def _is_rate_limit_error(self, exc: Exception) -> bool:
+        status = getattr(exc, "status_code", None)
+        msg = str(exc).lower()
+        return status == 429 or "rate_limit" in msg or "429" in msg
+
+    def _fallback_models(self, primary_model: str) -> list[str]:
+        candidates = [primary_model, "openai/gpt-oss-120b", settings.groq_vision_model]
+        seen: list[str] = []
+        for m in candidates:
+            if m and m not in seen:
+                seen.append(m)
+        return seen
+
     def chat_text(
         self,
         messages: list[dict[str, Any]],
@@ -178,46 +191,67 @@ class LLMService:
         trace_name: str = "groq-text",
     ) -> str:
         client = self._get_groq()
-        chosen_model = model or settings.groq_model
-        kwargs: dict[str, Any] = {
-            "model": chosen_model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if json_mode:
-            kwargs["response_format"] = {"type": "json_object"}
-        # Reduce hidden thinking overhead on GPT-OSS reasoning models so regional scripts never truncate
-        if chosen_model.startswith("openai/gpt-oss"):
-            kwargs["reasoning_effort"] = "low"
+        primary = model or settings.groq_model
+        models_to_try = self._fallback_models(primary)
+        last_exc: Exception | None = None
 
-        t0 = time.perf_counter()
-        try:
-            response = client.chat.completions.create(**kwargs)
-            latency = time.perf_counter() - t0
-            LLM_REQUEST_DURATION.observe(latency)
-            text = (response.choices[0].message.content or "").strip()
-            in_tok, out_tok = self._record_usage(response)
-            self._trace(trace_name, chosen_model, str(messages[-1].get("content", "")), text, in_tok, out_tok, latency)
-            return text
-        except LLMNotConfiguredError:
-            raise
-        except Exception as exc:
-            LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
-            # Retry once without strict json_object if a model rejects or truncates JSON validation
-            if json_mode and (
-                "response_format" in str(exc).lower() or "json_validate_failed" in str(exc).lower()
-            ):
-                kwargs.pop("response_format", None)
-                return self.chat_text(
-                    messages,
-                    model=chosen_model,
-                    temperature=temperature,
-                    max_tokens=max(max_tokens, 2400),
-                    json_mode=False,
-                    trace_name=trace_name,
+        for chosen_model in models_to_try:
+            kwargs: dict[str, Any] = {
+                "model": chosen_model,
+                "messages": messages,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            if json_mode:
+                kwargs["response_format"] = {"type": "json_object"}
+            # Reduce hidden thinking overhead on GPT-OSS reasoning models so regional scripts never truncate
+            if chosen_model.startswith("openai/gpt-oss"):
+                kwargs["reasoning_effort"] = "low"
+
+            t0 = time.perf_counter()
+            try:
+                response = client.chat.completions.create(**kwargs)
+                latency = time.perf_counter() - t0
+                LLM_REQUEST_DURATION.observe(latency)
+                text = (response.choices[0].message.content or "").strip()
+                in_tok, out_tok = self._record_usage(response)
+                self._trace(
+                    trace_name,
+                    chosen_model,
+                    str(messages[-1].get("content", "")),
+                    text,
+                    in_tok,
+                    out_tok,
+                    latency,
                 )
-            raise self._classify_error(exc) from exc
+                return text
+            except LLMNotConfiguredError:
+                raise
+            except Exception as exc:
+                last_exc = exc
+                LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+                # Retry once without strict json_object if a model rejects or truncates JSON validation
+                if json_mode and (
+                    "response_format" in str(exc).lower() or "json_validate_failed" in str(exc).lower()
+                ):
+                    kwargs.pop("response_format", None)
+                    return self.chat_text(
+                        messages,
+                        model=chosen_model,
+                        temperature=temperature,
+                        max_tokens=max(max_tokens, 2400),
+                        json_mode=False,
+                        trace_name=trace_name,
+                    )
+                if self._is_rate_limit_error(exc) and chosen_model != models_to_try[-1]:
+                    logger.warning(
+                        "Groq model '%s' hit 429 rate limit; failing over to next model.",
+                        chosen_model,
+                    )
+                    continue
+                raise self._classify_error(exc) from exc
+
+        raise self._classify_error(last_exc or RuntimeError("All Groq fallback models exhausted"))
 
     def analyze_image(
         self,
