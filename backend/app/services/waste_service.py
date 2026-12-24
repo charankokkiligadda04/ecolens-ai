@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
+import urllib.parse
+import urllib.request
 from typing import Any
 
 from app.config import (
@@ -180,6 +184,22 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
     if point is None and bbox is not None:
         point = [round((bbox[0] + bbox[2]) / 2, 1), round((bbox[1] + bbox[3]) / 2, 1)]
 
+    # Optional normalized polygon mask [[x%, y%], ...] for exact pixel cutouts in browser
+    polygon: list[list[float]] | None = None
+    raw_poly = raw.get("polygon")
+    if isinstance(raw_poly, list) and len(raw_poly) >= 3:
+        cleaned: list[list[float]] = []
+        for pt in raw_poly:
+            if isinstance(pt, (list, tuple)) and len(pt) == 2:
+                try:
+                    cleaned.append(
+                        [round(max(0.0, min(100.0, float(pt[0]))), 1), round(max(0.0, min(100.0, float(pt[1]))), 1)]
+                    )
+                except (TypeError, ValueError):
+                    continue
+        if len(cleaned) >= 3:
+            polygon = cleaned
+
     return ClassifiedItem(
         item_name=str(raw.get("item_name") or "Unknown item"),
         material=str(raw.get("material") or "mixed"),
@@ -198,6 +218,7 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         safety_warning=str(safety) if safety else None,
         bbox=bbox,
         point=point,
+        polygon=polygon,
     )
 
 
@@ -245,6 +266,76 @@ Rules:
 class WasteService:
     """Handles dynamic Vision + RAG + GenAI workflows for all core features."""
 
+    def _detect_with_roboflow(self, image_bytes: bytes) -> list[dict[str, Any]]:
+        """Optional free Roboflow Serverless instance segmentation (exact pixel polygons, 0 Render RAM)."""
+        if not settings.roboflow_configured:
+            return []
+        try:
+            model_id = settings.roboflow_model_id.strip("/")
+            api_key = urllib.parse.quote(settings.roboflow_api_key, safe="")
+            url = (
+                f"https://serverless.roboflow.com/{model_id}"
+                f"?api_key={api_key}&confidence=25&overlap=45"
+            )
+            b64_data = base64.b64encode(image_bytes)
+            req = urllib.request.Request(
+                url,
+                data=b64_data,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+
+            img_meta = payload.get("image") or {}
+            iw = float(img_meta.get("width") or 0)
+            ih = float(img_meta.get("height") or 0)
+            preds = payload.get("predictions") or []
+            if not iw or not ih or not preds:
+                return []
+
+            results: list[dict[str, Any]] = []
+            for p in preds:
+                cx = float(p.get("x", 0))
+                cy = float(p.get("y", 0))
+                pw = float(p.get("width", 0))
+                ph = float(p.get("height", 0))
+                if pw < 8 or ph < 8:
+                    continue
+                x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
+                y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
+                x2 = max(0.0, min(100.0, (cx + pw / 2) / iw * 100))
+                y2 = max(0.0, min(100.0, (cy + ph / 2) / ih * 100))
+                pt = [round(max(2.0, min(98.0, cx / iw * 100)), 1), round(max(2.0, min(98.0, cy / ih * 100)), 1)]
+
+                raw_pts = p.get("points") or []
+                poly: list[list[float]] | None = None
+                if isinstance(raw_pts, list) and len(raw_pts) >= 3:
+                    poly = [
+                        [round(max(0.0, min(100.0, float(qp["x"]) / iw * 100)), 1), round(max(0.0, min(100.0, float(qp["y"]) / ih * 100)), 1)]
+                        for qp in raw_pts
+                        if isinstance(qp, dict) and "x" in qp and "y" in qp
+                    ]
+                    if len(poly) < 3:
+                        poly = None
+
+                results.append(
+                    {
+                        "item_name": str(p.get("class") or "waste item").replace("_", " "),
+                        "material": "detected",
+                        "condition": "visible in photo",
+                        "bbox": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
+                        "point": pt,
+                        "polygon": poly,
+                        "confidence": round(float(p.get("confidence", 0.7)), 2),
+                    }
+                )
+            results.sort(key=lambda d: d["confidence"], reverse=True)
+            return results[:10]
+        except Exception as exc:
+            logger.warning("Roboflow segmentation skipped (falling back to Groq Vision): %s", exc)
+            return []
+
     def classify_image(
         self,
         image_bytes: bytes,
@@ -256,7 +347,10 @@ class WasteService:
         lang = normalize_language(language)
         lang_label = language_name(lang)
 
-        # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image!)
+        # Optional Pass 0: Free Roboflow Serverless Instance Segmentation (exact real pixel polygons!)
+        rf_items = self._detect_with_roboflow(image_bytes)
+
+        # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image + non-waste check!)
         detect_prompt = (
             "Inspect this image carefully and decide FIRST whether it actually shows waste, "
             "recycling, packaging, food scraps, broken/old household items, batteries, bulbs, "
@@ -358,7 +452,10 @@ class WasteService:
                 created_at=utcnow(),
             )
 
-        detected_list = detect_json.get("detected", [])[:10]
+        if rf_items:
+            detected_list = rf_items
+        else:
+            detected_list = detect_json.get("detected", [])[:10]
         rag_query = " ".join(
             f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
             for d in detected_list
@@ -398,6 +495,8 @@ class WasteService:
                     it["bbox"] = d["bbox"]
                 if not it.get("point") and d.get("point"):
                     it["point"] = d["point"]
+                if not it.get("polygon") and d.get("polygon"):
+                    it["polygon"] = d["polygon"]
             _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
 

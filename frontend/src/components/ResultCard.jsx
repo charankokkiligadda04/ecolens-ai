@@ -76,17 +76,31 @@ function localizeSourceLabel(src, t) {
   return src?.section || t.subGuides;
 }
 
-function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, color }) {
+function CroppedItemThumb({ src, bbox, polygon, itemName, material, category, isEwaste, color }) {
   const [thumbUrl, setThumbUrl] = useState(null);
 
   useEffect(() => {
     setThumbUrl(null);
-    if (!src || !Array.isArray(bbox) || bbox.length !== 4) return;
-    const [x1, y1, x2, y2] = bbox;
+    const hasPoly = Array.isArray(polygon) && polygon.length >= 3;
+    const hasBox = Array.isArray(bbox) && bbox.length === 4;
+    if (!src || (!hasPoly && !hasBox)) return;
+
+    let x1, y1, x2, y2;
+    if (hasBox) {
+      [x1, y1, x2, y2] = bbox;
+    } else {
+      const xs = polygon.map((p) => p[0]);
+      const ys = polygon.map((p) => p[1]);
+      x1 = Math.min(...xs);
+      x2 = Math.max(...xs);
+      y1 = Math.min(...ys);
+      y2 = Math.max(...ys);
+    }
     const bw = x2 - x1;
     const bh = y2 - y1;
-    // Only crop if the box is actually tight & focused on a specific item (avoid repeating the whole pile!)
-    if (bw < 6 || bh < 6 || bw > 48 || bh > 48) return;
+    // Allow polygon cutouts up to 85% (exact pixel masks never look cluttered!); tighten box-only crops to <=48%
+    const maxDim = hasPoly ? 85 : 48;
+    if (bw < 5 || bh < 5 || bw > maxDim || bh > maxDim) return;
 
     let cancelled = false;
     const img = new Image();
@@ -97,8 +111,8 @@ function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, c
         const iw = img.naturalWidth || img.width;
         const ih = img.naturalHeight || img.height;
         if (!iw || !ih) return;
-        const padX = Math.max(1.5, bw * 0.06);
-        const padY = Math.max(1.5, bh * 0.06);
+        const padX = Math.max(1.5, bw * 0.08);
+        const padY = Math.max(1.5, bh * 0.08);
         const sx = Math.max(0, ((x1 - padX) / 100) * iw);
         const sy = Math.max(0, ((y1 - padY) / 100) * ih);
         const sw = Math.min(iw - sx, ((bw + padX * 2) / 100) * iw);
@@ -106,18 +120,34 @@ function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, c
         if (sw < 16 || sh < 16) return;
 
         const canvas = document.createElement("canvas");
-        canvas.width = 180;
-        canvas.height = 120;
+        canvas.width = 200;
+        canvas.height = 140;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
-        ctx.fillStyle = "#f8fafc";
+        ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        const scale = Math.min(canvas.width / sw, canvas.height / sh);
+        const scale = Math.min((canvas.width - 12) / sw, (canvas.height - 12) / sh);
         const dw = sw * scale;
         const dh = sh * scale;
-        ctx.drawImage(img, sx, sy, sw, sh, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
-        setThumbUrl(canvas.toDataURL("image/jpeg", 0.88));
+        const dx = (canvas.width - dw) / 2;
+        const dy = (canvas.height - dh) / 2;
+
+        ctx.save();
+        if (hasPoly) {
+          ctx.beginPath();
+          polygon.forEach(([px, py], idx) => {
+            const ox = dx + (((px / 100) * iw - sx) / sw) * dw;
+            const oy = dy + (((py / 100) * ih - sy) / sh) * dh;
+            if (idx === 0) ctx.moveTo(ox, oy);
+            else ctx.lineTo(ox, oy);
+          });
+          ctx.closePath();
+          ctx.clip();
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+        ctx.restore();
+        setThumbUrl(canvas.toDataURL("image/png"));
       } catch {
         setThumbUrl(null);
       }
@@ -126,15 +156,14 @@ function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, c
     return () => {
       cancelled = true;
     };
-  }, [src, bbox]);
+  }, [src, bbox, polygon]);
 
   if (thumbUrl) {
     return (
       <div
-        className="relative h-24 w-full overflow-hidden rounded-xl border bg-slate-50"
-        style={{ borderColor: `${color}35` }}
+        className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-xl bg-white p-1 ring-1 ring-slate-200/80"
       >
-        <img src={thumbUrl} alt="" className="h-full w-full object-contain" />
+        <img src={thumbUrl} alt={itemName || ""} className="h-full w-full object-contain drop-shadow-sm" />
       </div>
     );
   }
@@ -427,6 +456,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                           <CroppedItemThumb
                             src={previewUrl}
                             bbox={item.bbox}
+                            polygon={item.polygon}
                             itemName={item.item_name}
                             material={item.material}
                             category={item.category}

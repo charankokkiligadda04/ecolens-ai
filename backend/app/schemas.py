@@ -40,6 +40,7 @@ class ClassifiedItem(BaseModel):
     safety_warning: str | None = None
     bbox: list[float] | None = None
     point: list[float] | None = None
+    polygon: list[list[float]] | None = None
 
 
 class ClassificationResponse(BaseModel):

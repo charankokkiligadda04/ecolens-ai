@@ -121,6 +121,10 @@ class Settings:
     hf_api_token: str = os.getenv("HF_API_TOKEN", "").strip()
     rag_top_k: int = int(os.getenv("RAG_TOP_K", "4"))
 
+    # Optional Free Roboflow Serverless Waste Segmentation (real polygon cutouts, zero Render RAM!)
+    roboflow_api_key: str = os.getenv("ROBOFLOW_API_KEY", "").strip()
+    roboflow_model_id: str = os.getenv("ROBOFLOW_MODEL_ID", "zotbins/taco-segmentation/1").strip()
+
     # MongoDB Atlas
     mongodb_uri: str = os.getenv("MONGODB_URI", "").strip()
     mongodb_db_name: str = os.getenv("MONGODB_DB_NAME", "waste_assistant").strip()
@@ -152,6 +156,10 @@ class Settings:
     @property
     def mongo_configured(self) -> bool:
         return bool(self.mongodb_uri)
+
+    @property
+    def roboflow_configured(self) -> bool:
+        return bool(self.roboflow_api_key and self.roboflow_model_id)
 
 
 settings = Settings()
