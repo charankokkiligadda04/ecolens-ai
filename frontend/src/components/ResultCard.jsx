@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CategoryBadge } from "./CategoryBadge";
+import { ItemIllustration, resolveSpecificItemKey } from "./ItemIllustrations";
 import { MaterialIcon } from "./MaterialIcons";
 import { getCategoryStyle } from "../utils/imageAndMeta";
 import { useLanguage } from "../context/LanguageContext";
@@ -75,7 +76,7 @@ function localizeSourceLabel(src, t) {
   return src?.section || t.subGuides;
 }
 
-function CroppedItemThumb({ src, bbox, material, category, color }) {
+function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, color }) {
   const [thumbUrl, setThumbUrl] = useState(null);
 
   useEffect(() => {
@@ -138,12 +139,14 @@ function CroppedItemThumb({ src, bbox, material, category, color }) {
     );
   }
 
+  const specificKey = resolveSpecificItemKey(itemName, material, category, isEwaste);
+
   return (
     <div
-      className="flex h-20 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-slate-50 via-white to-slate-50"
-      style={{ borderColor: `${color}30` }}
+      className="flex h-24 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-white via-slate-50/70 to-white p-1.5"
+      style={{ borderColor: `${color}35` }}
     >
-      <MaterialIcon material={resolveMaterialKey(material, category)} className="h-14 w-14 drop-shadow-sm" />
+      <ItemIllustration itemKey={specificKey} className="h-[74px] w-[88px] drop-shadow-sm" />
     </div>
   );
 }
@@ -173,7 +176,11 @@ function resolveGroupKey(item) {
     return "hazardous";
   }
 
-  // 2. Specific physical materials BEFORE generic words like "food" (fixes "Metal food cans" & "Plastic food containers"!)
+  // 2. Specific physical materials BEFORE generic words like "food" or "foil"
+  //    (fixes "Multi-layer snack/chips wrappers" -> Plastic, "Metal food cans" -> Metal, "Plastic food containers" -> Plastic!)
+  if (/wrapper|chips|snack|sachet|candy|chocolate|biscuit|lays|kurkure|plastic|pet\b|hdpe|ldpe|poly|bag\b|bags\b|cover\b|covers\b|pouch|cutlery|straw|bottle|caps\b|container/.test(both) && !/glass|amber bottle/.test(both)) {
+    return "plastic";
+  }
   if (/metal|aluminum|aluminium|steel|tin|foil|soda can|beverage can|\bcan\b|\bcans\b/.test(both)) {
     return "metal";
   }
@@ -182,9 +189,6 @@ function resolveGroupKey(item) {
   }
   if (/paper|cardboard|newspaper|carton|cupboard|roll|corrugated|box\b/.test(both)) {
     return "paper";
-  }
-  if (/plastic|pet\b|hdpe|ldpe|poly|bag\b|bags\b|cover\b|covers\b|wrapper|pouch|cutlery|straw|bottle|caps\b|container/.test(both)) {
-    return "plastic";
   }
 
   // 3. Organic / biodegradable ONLY for true food scraps & plant matter
@@ -309,8 +313,10 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                           <CroppedItemThumb
                             src={previewUrl}
                             bbox={item.bbox}
+                            itemName={item.item_name}
                             material={item.material}
                             category={item.category}
+                            isEwaste={item.is_ewaste}
                             color={st.color}
                           />
                           <span
