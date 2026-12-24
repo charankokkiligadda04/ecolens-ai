@@ -1,10 +1,11 @@
-"""Waste classification routes: unseen photo upload (#1-#7) & text description."""
+"""Waste classification routes: strictly scoped to the signed-in user (#1-#7)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import settings
+from app.routers.auth import require_user, user_scope_id
 from app.schemas import ClassificationResponse, TextClassifyRequest
 from app.services.waste_service import waste_service
 
@@ -17,7 +18,7 @@ ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 async def classify_image(
     file: UploadFile = File(...),
     language: str = Form("en"),
-    client_id: str = Form("default-client"),
+    user: dict = Depends(require_user),
 ) -> ClassificationResponse:
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_IMAGE_TYPES:
@@ -42,14 +43,17 @@ async def classify_image(
         mime_type=mime,
         filename=file.filename or "waste_photo.jpg",
         language=language,
-        client_id=client_id,
+        client_id=user_scope_id(user),
     )
 
 
 @router.post("/text", response_model=ClassificationResponse)
-async def classify_text(payload: TextClassifyRequest) -> ClassificationResponse:
+async def classify_text(
+    payload: TextClassifyRequest,
+    user: dict = Depends(require_user),
+) -> ClassificationResponse:
     return waste_service.classify_text(
         text=payload.text.strip(),
         language=payload.language,
-        client_id=payload.client_id,
+        client_id=user_scope_id(user),
     )

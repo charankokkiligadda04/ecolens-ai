@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   Leaf,
   Loader2,
+  Lock,
   MessageCircle,
   Search,
   Sparkles,
@@ -22,19 +23,26 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { CategoryBadge } from "../components/CategoryBadge";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { CATEGORY_STYLES, formatRelativeDate } from "../utils/imageAndMeta";
 
 export function InsightsPage({ onAskChat }) {
   const { language, t } = useLanguage();
+  const { isAuthenticated, openLogin, openSignup } = useAuth();
   const [period, setPeriod] = useState("weekly");
   const [summary, setSummary] = useState(null);
   const [history, setHistory] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const loadData = async () => {
+    if (!isAuthenticated) {
+      setSummary(null);
+      setHistory([]);
+      return;
+    }
     setLoading(true);
     try {
       const [sumRes, histRes] = await Promise.all([
@@ -43,6 +51,10 @@ export function InsightsPage({ onAskChat }) {
       ]);
       setSummary(sumRes);
       setHistory(histRes.items || []);
+    } catch (err) {
+      if (err.code === "AUTH_REQUIRED") {
+        openLogin(t.authReasonScan);
+      }
     } finally {
       setLoading(false);
     }
@@ -51,7 +63,35 @@ export function InsightsPage({ onAskChat }) {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, categoryFilter, language]);
+  }, [period, categoryFilter, language, isAuthenticated]);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-xl py-10">
+        <div className="eco-card space-y-5 p-8 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-lg shadow-emerald-900/20">
+            <Lock className="h-7 w-7" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-extrabold text-emerald-950">
+              {t.privateInsightsTitle}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              {t.privateInsightsSub}
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button onClick={() => openLogin(t.authReasonScan)} className="eco-btn-primary">
+              {t.signIn}
+            </button>
+            <button onClick={() => openSignup(t.authReasonScan)} className="eco-btn-ghost">
+              {t.signUp}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleDelete = async (id) => {
     await api.deleteHistoryItem(id).catch(() => {});

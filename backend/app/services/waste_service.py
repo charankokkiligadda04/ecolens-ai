@@ -141,6 +141,7 @@ def _classification_schema_instructions(lang: str) -> str:
 Rules:
 - Use ONLY these 5 categories: biodegradable, recyclable, hazardous, electronic, residual.
 - Write item_name, contamination_note, explanation, disposal_steps, recycling_reuse_tips, waste_reduction_tip, safety_warning, and retake_message ENTIRELY in {lang_label} script (no unnecessary English mixing).
+- OFF-TOPIC / UNRELATED CHECK: If the user's text input is NOT about a physical waste item, material, recycling, composting, or disposal (for example: celebrities, movies, sports, coding, math, weather, random gibberish), DO NOT invent a waste classification! Instead set `needs_retake=true`, `items=[]`, and set `retake_message` to a polite message in {lang_label} asking them to enter a waste-related item (e.g., plastic bottle, oily pizza box, old battery, vegetable peels).
 - Order `items` with the MOST prominent/largest waste item or group FIRST.
 - Check contamination carefully (e.g., greasy pizza box base != recyclable; clean lid = recyclable).
 - Give material-appropriate disposal steps ONLY — NEVER tell users to "rinse" food scraps, bread, vegetables, paper, batteries, or e-waste (rinsing is only for cleanable recyclable containers like plastic bottles, cans, and glass jars).
@@ -352,7 +353,10 @@ class WasteService:
         prompt = (
             f"Create a tailored home composting plan for a {living_space} using these waste items: {waste_types}.\n"
             f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
-            f"Return ONLY valid JSON with all prose in {lang_label}:\n"
+            f"OFF-TOPIC CHECK: If the entered waste items are clearly NOT related to organic waste/composting/food/garden "
+            f"(e.g., movies, coding, sports, gibberish), return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite redirect message in {lang_label} asking for organic waste items like vegetable peels or dry leaves"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
             '{"title": str, "recommended_method": str, "estimated_days": str, '
             '"greens_browns_ratio": str, "materials_needed": [str], "steps": [str], '
             '"avoid_items": [str], "troubleshooting": [{"problem": str, "fix": str}]}'
@@ -379,7 +383,10 @@ class WasteService:
         prompt = (
             f"Suggest 4 creative, safe, practical DIY reuse/upcycling ideas for '{item}' at '{skill_level}' difficulty.\n"
             f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
-            f"Return ONLY valid JSON with all prose in {lang_label}:\n"
+            f"OFF-TOPIC CHECK: If '{item}' is NOT a household item/material that can be reused or upcycled "
+            f"(e.g., movies, celebrities, coding, sports, random gibberish), return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a reusable household item like plastic bottles, glass jars, or cardboard boxes"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
             '{"item": str, "ideas": [{"title": str, "difficulty": "easy|medium|hard", '
             '"time_needed": str, "materials_needed": [str], "steps": [str], "impact_note": str}]}'
         )
@@ -471,7 +478,10 @@ class WasteService:
         prompt = (
             f"Create punchy, clean waste-awareness poster copy on '{topic}' for '{audience}'.\n"
             f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
-            f"Return ONLY valid JSON with all text in {lang_label} (short scannable lines suitable for a poster):\n"
+            f"OFF-TOPIC CHECK: If '{topic}' is completely unrelated to waste, recycling, cleanliness, composting, e-waste, "
+            f"or sustainability, return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a waste or environment awareness topic"}}.\n'
+            f"Otherwise return ONLY valid JSON with all text in {lang_label} (short scannable lines suitable for a poster):\n"
             '{"headline": str, "subtitle": str, "badge_text": str, '
             '"do_list": [str, str, str], "dont_list": [str, str, str], '
             '"key_stat": str, "cta": str, "theme": "emerald|ocean|amber|coral"}'
@@ -482,6 +492,8 @@ class WasteService:
             trace_name="awareness-poster",
         )
         poster = extract_json(raw)
+        if poster.get("off_topic"):
+            return {"off_topic": True, "message": poster.get("message"), "language": lang}
         poster_id = db.save_poster(
             {
                 "client_id": client_id,
@@ -509,7 +521,10 @@ class WasteService:
             f"Generate {num_questions} engaging multiple-choice questions on '{topic}' "
             f"at '{difficulty}' difficulty.\n"
             f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
-            f"Return ONLY valid JSON with all prose in {lang_label}:\n"
+            f"OFF-TOPIC CHECK: If '{topic}' is completely unrelated to waste management, recycling, composting, "
+            f"pollution, e-waste, or environment, return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a waste or recycling quiz topic"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
             '{"title": str, "questions": [{"id": 1, "question": str, '
             '"options": [str, str, str, str], "correct_index": 0, "explanation": str}]}'
         )
@@ -520,6 +535,8 @@ class WasteService:
             trace_name="quiz-generate",
         )
         data = extract_json(raw)
+        if data.get("off_topic"):
+            return {"off_topic": True, "message": data.get("message"), "language": lang}
         questions = data.get("questions") or []
         for idx, q in enumerate(questions, start=1):
             q["id"] = idx

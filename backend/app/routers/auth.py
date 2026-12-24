@@ -1,7 +1,6 @@
-"""Auth routes: real Signup, Login & /me using salted PBKDF2 + stdlib HS256 JWT.
+"""Auth routes & reusable JWT dependency for strict per-user data isolation.
 
-Zero extra heavy dependencies — runs smoothly on laptop & Render 512 MB free tier.
-Uses MongoDB Atlas `users` collection (with automatic memory fallback for tests).
+Uses salted PBKDF2 password hashing + stdlib HS256 JWT (zero extra C deps on Render free tier).
 """
 
 from __future__ import annotations
@@ -95,6 +94,28 @@ def _to_user_info(doc: dict) -> UserInfo:
     )
 
 
+def require_user(authorization: str | None = Header(default=None)) -> dict:
+    """FastAPI dependency enforcing verified JWT auth so one user can NEVER see another's data."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Please sign in or create an account to access your personal data and AI features.",
+        )
+    token = authorization.split(" ", 1)[1].strip()
+    claims = _decode_jwt(token)
+    if not claims or not claims.get("sub"):
+        raise HTTPException(status_code=401, detail="Your session has expired. Please sign in again.")
+    user = db.get_user_by_id(claims["sub"])
+    if user is None:
+        raise HTTPException(status_code=401, detail="Account not found. Please sign in again.")
+    return user
+
+
+def user_scope_id(user: dict) -> str:
+    """Canonical DB partition key tied strictly to the authenticated account."""
+    return f"user-{user['id']}"
+
+
 @router.post("/signup", response_model=AuthResponse)
 async def signup(payload: SignupRequest) -> AuthResponse:
     email = payload.email.strip().lower()
@@ -130,13 +151,5 @@ async def login(payload: LoginRequest) -> AuthResponse:
 
 @router.get("/me", response_model=UserInfo)
 async def me(authorization: str | None = Header(default=None)) -> UserInfo:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Missing authentication token.")
-    token = authorization.split(" ", 1)[1].strip()
-    claims = _decode_jwt(token)
-    if not claims or not claims.get("sub"):
-        raise HTTPException(status_code=401, detail="Invalid or expired token.")
-    user = db.get_user_by_id(claims["sub"])
-    if user is None:
-        raise HTTPException(status_code=401, detail="Account not found.")
+    user = require_user(authorization)
     return _to_user_info(user)

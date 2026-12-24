@@ -13,6 +13,8 @@ import { ToolsPage } from "./pages/ToolsPage";
 function AppShell() {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("scan");
+  const [toolsSub, setToolsSub] = useState("guides");
+  const [learnSub, setLearnSub] = useState("poster");
   const [lastResult, setLastResult] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [linkedItem, setLinkedItem] = useState(null);
@@ -20,6 +22,13 @@ function AppShell() {
   const openChatWithItem = (item) => {
     setLinkedItem(item);
     setChatOpen(true);
+  };
+
+  const handleNavigate = (tab, sub) => {
+    setActiveTab(tab);
+    if (tab === "tools" && sub) setToolsSub(sub);
+    if (tab === "learn" && sub) setLearnSub(sub);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -34,11 +43,12 @@ function AppShell() {
             lastResult={lastResult}
             onResultChange={setLastResult}
             onAskChat={openChatWithItem}
+            onNavigate={handleNavigate}
           />
         )}
-        {activeTab === "tools" && <ToolsPage />}
+        {activeTab === "tools" && <ToolsPage initialSub={toolsSub} />}
         {activeTab === "insights" && <InsightsPage onAskChat={openChatWithItem} />}
-        {activeTab === "learn" && <LearnPage />}
+        {activeTab === "learn" && <LearnPage initialSub={learnSub} />}
       </main>
 
       <footer className="hidden border-t border-emerald-950/[0.06] py-5 text-center text-xs text-slate-400 md:block">

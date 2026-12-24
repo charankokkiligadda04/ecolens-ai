@@ -15,8 +15,11 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { InfoModal } from "../components/InfoModal";
 import { ResultCard } from "../components/ResultCard";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { AWARENESS_DETAILS, BIN_DETAILS } from "../data/cardDetails";
 import { CATEGORY_STYLES, compressImageFile } from "../utils/imageAndMeta";
 
 const QUICK_EXAMPLES = [
@@ -35,8 +38,10 @@ const BIN_ICONS = {
   residual: Trash2,
 };
 
-export function ScanPage({ onAskChat, lastResult, onResultChange }) {
+export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) {
   const { language, t } = useLanguage();
+  const { requireAuth } = useAuth();
+  const [modalInfo, setModalInfo] = useState(null);
   const quickExamples = [
     { text: t.ex1, color: "#10B981" },
     { text: t.ex2, color: "#F59E0B" },
@@ -86,6 +91,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
 
   const runImageClassify = async () => {
     if (!selectedFile || loading) return;
+    if (!requireAuth(t.authReasonScan)) return;
     setError(null);
     setLoading(true);
     startTimer();
@@ -94,7 +100,11 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
       const res = await api.classifyImage({ file: optimized, language });
       onResultChange(res);
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonScan);
+      } else {
+        setError(err);
+      }
     } finally {
       stopTimer();
       setLoading(false);
@@ -104,6 +114,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
   const runTextClassify = async (overrideText) => {
     const query = (overrideText ?? textInput).trim();
     if (!query || loading) return;
+    if (!requireAuth(t.authReasonScan)) return;
     if (overrideText) setTextInput(overrideText);
     setError(null);
     setLoading(true);
@@ -112,17 +123,55 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
       const res = await api.classifyText({ text: query, language });
       onResultChange(res);
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonScan);
+      } else {
+        setError(err);
+      }
     } finally {
       stopTimer();
       setLoading(false);
     }
   };
 
+  const openBinCard = (key) => {
+    const base = BIN_DETAILS[key];
+    if (!base) return;
+    const loc = base[language] || base.en;
+    setModalInfo({
+      accent: base.color,
+      title: loc.title,
+      subtitle: loc.subtitle,
+      examples: loc.examples,
+      doTips: loc.doTips,
+      avoid: loc.avoid,
+      actionLabel: loc.action,
+      targetTab: base.targetTab,
+      targetSub: base.targetSub,
+    });
+  };
+
+  const openAwarenessCard = (id) => {
+    const base = AWARENESS_DETAILS[id];
+    if (!base) return;
+    const loc = base[language] || base.en;
+    setModalInfo({
+      accent: base.color,
+      headerImage: base.img,
+      title: loc.title,
+      subtitle: loc.subtitle,
+      doTips: loc.points,
+      stat: loc.stat,
+      actionLabel: loc.action,
+      targetTab: base.targetTab,
+      targetSub: base.targetSub,
+    });
+  };
+
   return (
     <div className="space-y-9">
       {/* Editorial Hero Header */}
-      <section className="mx-auto max-w-3xl pt-2 text-center animate-fade-up">
+      <section className="mx-auto max-w-3xl pt-4 text-center animate-fade-up">
         <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/90 bg-white/85 px-4 py-1.5 text-xs font-bold text-emerald-800 shadow-sm backdrop-blur">
           <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
           {t.heroBadge}
@@ -332,12 +381,18 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
           {Object.entries(CATEGORY_STYLES).map(([key, st]) => {
             const Icon = BIN_ICONS[key] || Trash2;
             return (
-              <div
+              <button
                 key={key}
-                className={`group rounded-3xl border ${st.border} bg-white/85 p-3.5 text-center shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:shadow-glass`}
+                type="button"
+                onClick={() => openBinCard(key)}
+                className={`group relative overflow-hidden rounded-3xl border ${st.border} bg-white/90 p-3.5 text-center shadow-[0_8px_24px_-12px_rgba(6,78,59,0.14)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-[0_18px_36px_-14px_rgba(6,78,59,0.2)] focus:outline-none focus:ring-2 focus:ring-emerald-400/50`}
               >
                 <span
-                  className={`mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl ${st.bg} ${st.text} transition-transform duration-300 group-hover:scale-110`}
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1 opacity-75 transition-opacity group-hover:opacity-100"
+                  style={{ backgroundColor: st.color }}
+                />
+                <span
+                  className={`mx-auto mb-2 mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl ${st.bg} ${st.text} shadow-sm ring-1 ring-white transition-transform duration-300 group-hover:scale-110`}
                 >
                   <Icon className="h-5 w-5" />
                 </span>
@@ -345,7 +400,10 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 <p className="mt-0.5 text-[10px] font-medium text-slate-500">
                   {t[`cat_${key}_short`] || st.short}
                 </p>
-              </div>
+                <span className="mt-1.5 block text-[9px] font-bold text-emerald-700/60 transition group-hover:text-emerald-700">
+                  {t.tapExplore} →
+                </span>
+              </button>
             );
           })}
         </div>
@@ -360,6 +418,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               {
+                id: "recycle_smart",
                 img: "/images/eco-bins-banner.jpg",
                 badge: t.card1Badge,
                 title: t.card1Title,
@@ -367,6 +426,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 badgeClass: "bg-emerald-600 text-white",
               },
               {
+                id: "reuse_upcycle",
                 img: "/images/awareness-reuse.jpg",
                 badge: t.card2Badge,
                 title: t.card2Title,
@@ -374,6 +434,7 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 badgeClass: "bg-teal-600 text-white",
               },
               {
+                id: "community_recycle",
                 img: "/images/community-sorting.jpg",
                 badge: t.card3Badge,
                 title: t.card3Title,
@@ -381,10 +442,12 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                 badgeClass: "bg-sky-600 text-white",
               },
             ].map((card, i) => (
-              <article
-                key={card.title}
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => openAwarenessCard(card.id)}
                 style={{ animationDelay: `${i * 90}ms` }}
-                className="eco-card-hover group animate-fade-up overflow-hidden p-2"
+                className="eco-card-hover group animate-fade-up overflow-hidden p-2 text-left focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
               >
                 <div className="relative h-44 overflow-hidden rounded-[1.35rem] bg-[#eef6f2]">
                   <img
@@ -392,8 +455,9 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                     alt={card.title}
                     className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                   />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/35 to-transparent" />
                   <span
-                    className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] font-bold shadow-md ${card.badgeClass}`}
+                    className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] font-bold shadow-md ring-1 ring-white/30 ${card.badgeClass}`}
                   >
                     {card.badge}
                   </span>
@@ -403,12 +467,35 @@ export function ScanPage({ onAskChat, lastResult, onResultChange }) {
                     {card.title}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">{card.desc}</p>
+                  <span className="mt-2 inline-block text-[11px] font-bold text-emerald-700">
+                    {t.tapExplore} →
+                  </span>
                 </div>
-              </article>
+              </button>
             ))}
           </div>
         </div>
       </section>
+
+      <InfoModal
+        open={Boolean(modalInfo)}
+        onClose={() => setModalInfo(null)}
+        accent={modalInfo?.accent}
+        headerImage={modalInfo?.headerImage}
+        title={modalInfo?.title}
+        subtitle={modalInfo?.subtitle}
+        examples={modalInfo?.examples}
+        doTips={modalInfo?.doTips}
+        avoid={modalInfo?.avoid}
+        stat={modalInfo?.stat}
+        actionLabel={modalInfo?.actionLabel}
+        onAction={() => {
+          const tab = modalInfo?.targetTab;
+          const sub = modalInfo?.targetSub;
+          setModalInfo(null);
+          if (tab && onNavigate) onNavigate(tab, sub);
+        }}
+      />
     </div>
   );
 }

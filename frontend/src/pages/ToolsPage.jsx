@@ -17,11 +17,16 @@ import { api } from "../api/client";
 import { CategoryBadge } from "../components/CategoryBadge";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { MaterialIcon } from "../components/MaterialIcons";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
-export function ToolsPage() {
+export function ToolsPage({ initialSub = "guides" }) {
   const { language, t } = useLanguage();
-  const [sub, setSub] = useState("guides");
+  const [sub, setSub] = useState(initialSub);
+
+  useEffect(() => {
+    if (initialSub) setSub(initialSub);
+  }, [initialSub]);
 
   const subTabs = [
     { id: "guides", label: t.subGuides, icon: BookOpen },
@@ -236,33 +241,42 @@ function GuidesSection({ language, t }) {
 }
 
 function CompostSection({ language, t }) {
+  const { requireAuth } = useAuth();
   const [space, setSpace] = useState("balcony");
-  const [wastes, setWastes] = useState(t.defCompostWastes);
+  const [wastes, setWastes] = useState("");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
+  const [offTopicMsg, setOffTopicMsg] = useState("");
   const [error, setError] = useState(null);
-
-  useEffect(() => {
-    setWastes(t.defCompostWastes);
-  }, [language, t.defCompostWastes]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
+    if (!requireAuth(t.authReasonTools)) return;
     setLoading(true);
     setError(null);
+    setOffTopicMsg("");
     try {
       const list = wastes
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
       const res = await api.generateComposting({
-        waste_types: list.length ? list : ["kitchen vegetable scraps"],
+        waste_types: list.length ? list : [t.defCompostWastes],
         living_space: space,
         language,
       });
-      setData(res);
+      if (res?.off_topic) {
+        setData(null);
+        setOffTopicMsg(res.message || t.offTopicTitle);
+      } else {
+        setData(res);
+      }
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonTools);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -294,6 +308,7 @@ function CompostSection({ language, t }) {
             <input
               value={wastes}
               onChange={(e) => setWastes(e.target.value)}
+              placeholder={t.defCompostWastes}
               className="eco-input"
             />
           </div>
@@ -305,6 +320,16 @@ function CompostSection({ language, t }) {
       </form>
 
       <ErrorBanner error={error} />
+
+      {offTopicMsg && (
+        <div className="eco-card flex items-start gap-3 border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-950">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">{t.offTopicTitle}</p>
+            <p className="mt-0.5 text-xs text-amber-900">{offTopicMsg}</p>
+          </div>
+        </div>
+      )}
 
       {data && (
         <div className="eco-card animate-fade-up space-y-5 p-6">
@@ -371,26 +396,35 @@ function CompostSection({ language, t }) {
 }
 
 function ReuseSection({ language, t }) {
-  const [item, setItem] = useState(t.defReuseItem);
+  const { requireAuth } = useAuth();
+  const [item, setItem] = useState("");
   const [skill, setSkill] = useState("easy");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
+  const [offTopicMsg, setOffTopicMsg] = useState("");
   const [error, setError] = useState(null);
-
-  useEffect(() => {
-    setItem(t.defReuseItem);
-  }, [language, t.defReuseItem]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
     if (!item.trim()) return;
+    if (!requireAuth(t.authReasonTools)) return;
     setLoading(true);
     setError(null);
+    setOffTopicMsg("");
     try {
       const res = await api.generateReuse({ item: item.trim(), skill_level: skill, language });
-      setData(res);
+      if (res?.off_topic) {
+        setData(null);
+        setOffTopicMsg(res.message || t.offTopicTitle);
+      } else {
+        setData(res);
+      }
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonTools);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -420,13 +454,23 @@ function ReuseSection({ language, t }) {
             <option value="hard">{t.hard}</option>
           </select>
         </div>
-        <button type="submit" disabled={loading} className="eco-btn-primary shrink-0">
+        <button type="submit" disabled={loading || !item.trim()} className="eco-btn-primary shrink-0">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
           {t.getDiyIdeas}
         </button>
       </form>
 
       <ErrorBanner error={error} />
+
+      {offTopicMsg && (
+        <div className="eco-card flex items-start gap-3 border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-950">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">{t.offTopicTitle}</p>
+            <p className="mt-0.5 text-xs text-amber-900">{offTopicMsg}</p>
+          </div>
+        </div>
+      )}
 
       {data?.ideas && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -475,9 +519,10 @@ function ReuseSection({ language, t }) {
 }
 
 function PlanSection({ language, t }) {
+  const { isAuthenticated, requireAuth } = useAuth();
   const [size, setSize] = useState(4);
   const [space, setSpace] = useState("apartment");
-  const [challenges, setChallenges] = useState(t.defPlanChallenges);
+  const [challenges, setChallenges] = useState("");
   const [compost, setCompost] = useState(true);
   const [loading, setLoading] = useState(false);
   const [planRes, setPlanRes] = useState(null);
@@ -485,28 +530,30 @@ function PlanSection({ language, t }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    setChallenges(t.defPlanChallenges);
-  }, [language, t.defPlanChallenges]);
-
-  useEffect(() => {
+    if (!isAuthenticated) {
+      setSavedPlans([]);
+      return;
+    }
     api
       .listPlans()
       .then((res) => setSavedPlans(res.plans || []))
       .catch(() => {});
-  }, []);
+  }, [isAuthenticated]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (!requireAuth(t.authReasonTools)) return;
     setLoading(true);
     setError(null);
     try {
+      const list = challenges
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const res = await api.createHouseholdPlan({
         household_size: Number(size),
         living_space: space,
-        primary_waste_challenges: challenges
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
+        primary_waste_challenges: list.length ? list : [t.defPlanChallenges],
         has_compost_interest: compost,
         language,
       });
@@ -516,7 +563,11 @@ function PlanSection({ language, t }) {
         .then((p) => setSavedPlans(p.plans || []))
         .catch(() => {});
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonTools);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -566,6 +617,7 @@ function PlanSection({ language, t }) {
           <input
             value={challenges}
             onChange={(e) => setChallenges(e.target.value)}
+            placeholder={t.defPlanChallenges}
             className="eco-input"
           />
         </div>

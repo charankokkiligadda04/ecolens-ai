@@ -26,7 +26,7 @@ export function Navbar({ activeTab, onChangeTab }) {
   return (
     <>
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 rounded-full border border-white/80 bg-white/75 px-3 shadow-glass backdrop-blur-2xl ring-1 ring-emerald-950/[0.05] sm:px-5">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 rounded-full border border-white/90 bg-white/80 px-3 shadow-[0_12px_32px_-14px_rgba(6,78,59,0.2)] backdrop-blur-2xl ring-1 ring-emerald-950/[0.06] sm:px-5">
           {/* Brand + Live AI indicator */}
           <button
             onClick={() => onChangeTab("scan")}
@@ -114,8 +114,8 @@ export function Navbar({ activeTab, onChangeTab }) {
               </div>
             ) : (
               <button
-                onClick={openLogin}
-                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                onClick={() => openLogin()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-700 to-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-emerald-900/20 transition hover:-translate-y-0.5 hover:from-emerald-600 hover:to-teal-600"
               >
                 <User className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.signIn}</span>

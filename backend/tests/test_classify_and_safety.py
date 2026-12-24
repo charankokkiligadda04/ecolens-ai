@@ -2,22 +2,36 @@ import json
 from unittest.mock import patch
 
 
-def test_missing_groq_key_returns_503_not_fake_data(client):
-    res = client.post("/api/classify/text", json={"text": "plastic bottle", "language": "en"})
+def test_private_endpoints_require_auth(client):
+    assert client.post("/api/classify/text", json={"text": "plastic bottle"}).status_code == 401
+    assert client.get("/api/history").status_code == 401
+    assert client.get("/api/summary").status_code == 401
+    assert client.get("/api/chat/sessions").status_code == 401
+    assert client.get("/api/plans").status_code == 401
+    assert client.get("/api/quiz/history").status_code == 401
+
+
+def test_missing_groq_key_returns_503_not_fake_data(client, auth_headers):
+    res = client.post(
+        "/api/classify/text",
+        json={"text": "plastic bottle", "language": "en"},
+        headers=auth_headers,
+    )
     assert res.status_code == 503
     assert res.json()["code"] == "GROQ_KEY_MISSING"
 
 
-def test_invalid_image_type_rejected(client):
+def test_invalid_image_type_rejected(client, auth_headers):
     res = client.post(
         "/api/classify/image",
         files={"file": ("doc.txt", b"not an image", "text/plain")},
         data={"language": "en"},
+        headers=auth_headers,
     )
     assert res.status_code == 400
 
 
-def test_image_classify_unseen_ewaste_forces_safety_warning(client):
+def test_image_classify_unseen_ewaste_forces_safety_warning(client, auth_headers):
     fake_detect = json.dumps(
         {
             "needs_retake": False,
@@ -51,7 +65,8 @@ def test_image_classify_unseen_ewaste_forces_safety_warning(client):
         res = client.post(
             "/api/classify/image",
             files={"file": ("battery.jpg", b"\xff\xd8\xff\xe0fakejpeg", "image/jpeg")},
-            data={"language": "en", "client_id": "test-user-1"},
+            data={"language": "en"},
+            headers=auth_headers,
         )
     assert res.status_code == 200
     body = res.json()
@@ -59,10 +74,10 @@ def test_image_classify_unseen_ewaste_forces_safety_warning(client):
     item = body["items"][0]
     assert item["category"] == "electronic"
     assert item["is_ewaste"] is True
-    assert item["safety_warning"]  # Forced safety warning populated automatically
+    assert item["safety_warning"]
 
 
-def test_image_classify_blurry_photo_requests_retake(client):
+def test_image_classify_blurry_photo_requests_retake(client, auth_headers):
     fake_detect = json.dumps(
         {
             "needs_retake": True,
@@ -75,6 +90,7 @@ def test_image_classify_blurry_photo_requests_retake(client):
             "/api/classify/image",
             files={"file": ("blur.png", b"\x89PNG\r\n\x1a\nfakepng", "image/png")},
             data={"language": "en"},
+            headers=auth_headers,
         )
     assert res.status_code == 200
     assert res.json()["needs_retake"] is True

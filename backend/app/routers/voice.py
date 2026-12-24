@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
 from app.config import settings
+from app.routers.auth import require_user
 from app.schemas import VoiceSpeakRequest
 from app.services.voice_service import voice_service
 
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/api/voice", tags=["Voice Assistant"])
 async def transcribe_voice(
     file: UploadFile = File(...),
     language: str | None = Form(None),
+    user: dict = Depends(require_user),
 ) -> dict:
     audio_bytes = await file.read()
     if not audio_bytes:

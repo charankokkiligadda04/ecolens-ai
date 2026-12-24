@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
   });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login"); // "login" | "signup"
+  const [authReason, setAuthReason] = useState("");
 
   useEffect(() => {
     const token = getAuthToken();
@@ -25,29 +26,40 @@ export function AuthProvider({ children }) {
         setAuthSession(token, profile);
       })
       .catch(() => {
-        // Token expired/invalid — fall back cleanly to guest mode
         clearAuthToken();
         setUser(null);
       });
   }, []);
 
-  const openLogin = () => {
+  const openLogin = (reason = "") => {
+    setAuthReason(reason);
     setAuthMode("login");
     setAuthModalOpen(true);
   };
 
-  const openSignup = () => {
+  const openSignup = (reason = "") => {
+    setAuthReason(reason);
     setAuthMode("signup");
     setAuthModalOpen(true);
   };
 
-  const closeAuth = () => setAuthModalOpen(false);
+  const requireAuth = (reason = "") => {
+    if (user && getAuthToken()) return true;
+    openLogin(reason);
+    return false;
+  };
+
+  const closeAuth = () => {
+    setAuthModalOpen(false);
+    setAuthReason("");
+  };
 
   const login = async (email, password) => {
     const res = await api.login({ email, password });
     setAuthSession(res.token, res.user);
     setUser(res.user);
     setAuthModalOpen(false);
+    setAuthReason("");
     return res.user;
   };
 
@@ -56,6 +68,7 @@ export function AuthProvider({ children }) {
     setAuthSession(res.token, res.user);
     setUser(res.user);
     setAuthModalOpen(false);
+    setAuthReason("");
     return res.user;
   };
 
@@ -68,11 +81,14 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        isAuthenticated: Boolean(user && getAuthToken()),
         authModalOpen,
         authMode,
+        authReason,
         setAuthMode,
         openLogin,
         openSignup,
+        requireAuth,
         closeAuth,
         login,
         signup,

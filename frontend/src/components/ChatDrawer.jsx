@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Loader2,
+  Lock,
   MessageCircle,
   Mic,
   Plus,
@@ -13,10 +14,12 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { LANGUAGES, useLanguage } from "../context/LanguageContext";
 
 export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
   const { language, langObj, t } = useLanguage();
+  const { isAuthenticated, openLogin, openSignup, requireAuth } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -37,16 +40,20 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
   const endRef = useRef(null);
 
   useEffect(() => {
-    if (open) {
+    if (open && isAuthenticated) {
       api
         .listChatSessions()
         .then((res) => setSessions(res.sessions || []))
         .catch(() => {});
+    } else if (!isAuthenticated) {
+      setSessions([]);
+      setSessionId(null);
+      setMessages([]);
     }
-  }, [open]);
+  }, [open, isAuthenticated]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    endRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages, sending]);
 
   useEffect(() => {
@@ -114,6 +121,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
   };
 
   const sendMessage = async (textToSend, inputMode = "text") => {
+    if (!requireAuth(t.authReasonChat)) return;
     const clean = (textToSend ?? input).trim();
     if (!clean || sending) return;
     setError(null);
@@ -138,13 +146,18 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
         .then((s) => setSessions(s.sessions || []))
         .catch(() => {});
     } catch (err) {
-      setError(err.message);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonChat);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setSending(false);
     }
   };
 
   const startVoiceRecording = async () => {
+    if (!requireAuth(t.authReasonChat)) return;
     setError(null);
     if (recording) {
       stopVoiceRecording();
@@ -368,7 +381,35 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
 
             {/* Messages */}
             <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-              {messages.length === 0 && (
+              {!isAuthenticated && (
+                <div className="space-y-4 rounded-3xl border border-emerald-200/80 bg-white p-6 text-center shadow-sm">
+                  <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                    <Lock className="h-6 w-6" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold text-emerald-950">{t.privateChatTitle}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                      {t.privateChatSub}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <button
+                      onClick={() => openLogin(t.authReasonChat)}
+                      className="eco-btn-primary px-4 py-2 text-xs"
+                    >
+                      {t.signIn}
+                    </button>
+                    <button
+                      onClick={() => openSignup(t.authReasonChat)}
+                      className="eco-btn-ghost px-4 py-2 text-xs"
+                    >
+                      {t.signUp}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isAuthenticated && messages.length === 0 && (
                 <div className="space-y-4 pt-6 text-center">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
                     <Mic className="h-6 w-6" />

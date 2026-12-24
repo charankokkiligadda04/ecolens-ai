@@ -57,8 +57,30 @@ describe("EcoLens AI App", () => {
     expect(screen.getByText(/Welcome back to EcoLens AI/i)).toBeInTheDocument();
     fireEvent.click(screen.getAllByText("Sign Up")[0]);
     expect(screen.getByText(/Create your EcoLens AI account/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Continue as Guest"));
+    fireEvent.click(screen.getByText("Browse Website as Guest"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens rich InfoModal when clicking a 5-bin card or awareness card", () => {
+    render(<App />);
+    fireEvent.click(screen.getByText("Biodegradable"));
+    expect(screen.getByRole("dialog", { name: /Biodegradable \(Green Bin\)/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Close"));
+    fireEvent.click(screen.getByText("Clean Society Starts at Home"));
+    expect(screen.getByRole("dialog", { name: /Clean Society Starts at Home/i })).toBeInTheDocument();
+  });
+
+  it("gates private actions for guests and shows empty placeholders in Tools", () => {
+    render(<App />);
+    fireEvent.click(screen.getByText(/Greasy pizza box/i));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/Sign in to scan waste/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Close"));
+
+    fireEvent.click(screen.getAllByText("Tools")[0]);
+    fireEvent.click(screen.getByText("DIY Reuse"));
+    const input = screen.getByPlaceholderText(/glass jam jars/i);
+    expect(input.value).toBe("");
   });
 
   it("navigates to Learn tab and opens/closes Voice Eco-Chat drawer", () => {
@@ -68,6 +90,7 @@ describe("EcoLens AI App", () => {
 
     fireEvent.click(screen.getByLabelText("Open EcoLens Voice Chat"));
     expect(screen.getByLabelText("Start voice recording")).toBeInTheDocument();
+    expect(screen.getByText(/Private Eco-Chat/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Close chat"));
     expect(screen.getByLabelText("Open EcoLens Voice Chat")).toBeInTheDocument();

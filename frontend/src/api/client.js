@@ -64,9 +64,15 @@ export class ApiError extends Error {
 
 async function request(path, options = {}) {
   const url = `${API_BASE}${path}`;
+  const token = getAuthToken();
+  const headers = new Headers(options.headers || {});
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   let response;
   try {
-    response = await fetch(url, options);
+    response = await fetch(url, { ...options, headers });
   } catch {
     throw new ApiError(
       "Could not reach the EcoLens backend server. Make sure FastAPI is running on localhost:8000.",
@@ -78,12 +84,12 @@ async function request(path, options = {}) {
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
-    let code = null;
+    let code = response.status === 401 ? "AUTH_REQUIRED" : null;
     if (contentType.includes("application/json")) {
       const errBody = await response.json().catch(() => null);
       if (errBody) {
         detail = errBody.detail || errBody.message || detail;
-        code = errBody.code || null;
+        code = errBody.code || code;
       }
     }
     throw new ApiError(detail, response.status, code);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import {
+  AlertTriangle,
   Award,
   CheckCircle2,
   Download,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
 const POSTER_THEMES = {
@@ -22,9 +24,13 @@ const POSTER_THEMES = {
   coral: "from-rose-800 via-rose-600 to-orange-500",
 };
 
-export function LearnPage() {
+export function LearnPage({ initialSub = "poster" }) {
   const { language, t } = useLanguage();
-  const [sub, setSub] = useState("poster");
+  const [sub, setSub] = useState(initialSub);
+
+  useEffect(() => {
+    if (initialSub) setSub(initialSub);
+  }, [initialSub]);
 
   return (
     <div className="space-y-6">
@@ -68,19 +74,20 @@ export function LearnPage() {
 }
 
 function PosterStudio({ language, t }) {
-  const [topic, setTopic] = useState(t.defPosterTopic);
-  const [audience, setAudience] = useState(t.defPosterAudience);
+  const { requireAuth } = useAuth();
+  const [topic, setTopic] = useState("");
+  const [audience, setAudience] = useState("");
   const [aiPoster, setAiPoster] = useState(null);
+  const [offTopicMsg, setOffTopicMsg] = useState("");
   const [themeOverride, setThemeOverride] = useState("emerald");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const posterRef = useRef(null);
 
   useEffect(() => {
-    setTopic(t.defPosterTopic);
-    setAudience(t.defPosterAudience);
     setAiPoster(null);
-  }, [language, t.defPosterTopic, t.defPosterAudience]);
+    setOffTopicMsg("");
+  }, [language]);
 
   const defaultPoster = {
     headline: t.defPosterHeadline,
@@ -96,16 +103,30 @@ function PosterStudio({ language, t }) {
 
   const handleGenerate = async (e) => {
     e.preventDefault();
+    if (!requireAuth(t.authReasonLearn)) return;
     setLoading(true);
     setError(null);
+    setOffTopicMsg("");
     try {
-      const res = await api.generatePoster({ topic, audience, language });
+      const res = await api.generatePoster({
+        topic: topic.trim() || t.defPosterTopic,
+        audience: audience.trim() || t.defPosterAudience,
+        language,
+      });
+      if (res?.off_topic) {
+        setOffTopicMsg(res.message || t.offTopicTitle);
+        return;
+      }
       setAiPoster(res.poster);
       if (res.poster?.theme && POSTER_THEMES[res.poster.theme]) {
         setThemeOverride(res.poster.theme);
       }
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonLearn);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -130,7 +151,12 @@ function PosterStudio({ language, t }) {
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
             {t.posterTopic}
           </label>
-          <input value={topic} onChange={(e) => setTopic(e.target.value)} className="eco-input" />
+          <input
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder={t.defPosterTopic}
+            className="eco-input"
+          />
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -139,6 +165,7 @@ function PosterStudio({ language, t }) {
           <input
             value={audience}
             onChange={(e) => setAudience(e.target.value)}
+            placeholder={t.defPosterAudience}
             className="eco-input"
           />
         </div>
@@ -164,6 +191,15 @@ function PosterStudio({ language, t }) {
           </div>
         </div>
         <ErrorBanner error={error} />
+        {offTopicMsg && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-950">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-bold">{t.offTopicTitle}</p>
+              <p className="mt-0.5 text-amber-900">{offTopicMsg}</p>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2 pt-2">
           <button type="submit" disabled={loading} className="eco-btn-primary flex-1">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -237,42 +273,55 @@ function PosterStudio({ language, t }) {
 }
 
 function QuizSection({ language, t }) {
-  const [topic, setTopic] = useState(t.defQuizTopic);
+  const { isAuthenticated, requireAuth } = useAuth();
+  const [topic, setTopic] = useState("");
   const [difficulty, setDifficulty] = useState("easy");
   const [numQ, setNumQ] = useState(5);
   const [quiz, setQuiz] = useState(null);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [attempts, setAttempts] = useState([]);
+  const [offTopicMsg, setOffTopicMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    setTopic(t.defQuizTopic);
-  }, [language, t.defQuizTopic]);
-
-  useEffect(() => {
+    if (!isAuthenticated) {
+      setAttempts([]);
+      return;
+    }
     api
       .getQuizHistory()
       .then((res) => setAttempts(res.attempts || []))
       .catch(() => {});
-  }, []);
+  }, [isAuthenticated]);
 
   const startQuiz = async () => {
+    if (!requireAuth(t.authReasonLearn)) return;
     setLoading(true);
     setError(null);
+    setOffTopicMsg("");
     setResult(null);
     setAnswers({});
     try {
       const res = await api.generateQuiz({
-        topic,
+        topic: topic.trim() || t.defQuizTopic,
         difficulty,
         num_questions: Number(numQ),
         language,
       });
-      setQuiz(res);
+      if (res?.off_topic) {
+        setQuiz(null);
+        setOffTopicMsg(res.message || t.offTopicTitle);
+      } else {
+        setQuiz(res);
+      }
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonLearn);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -280,6 +329,7 @@ function QuizSection({ language, t }) {
 
   const submitQuiz = async () => {
     if (!quiz) return;
+    if (!requireAuth(t.authReasonLearn)) return;
     setLoading(true);
     setError(null);
     try {
@@ -294,7 +344,11 @@ function QuizSection({ language, t }) {
         .then((h) => setAttempts(h.attempts || []))
         .catch(() => {});
     } catch (err) {
-      setError(err);
+      if (err.code === "AUTH_REQUIRED") {
+        requireAuth(t.authReasonLearn);
+      } else {
+        setError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -307,7 +361,7 @@ function QuizSection({ language, t }) {
           <input
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder={t.quizTopicPlaceholder}
+            placeholder={t.defQuizTopic}
             className="eco-input sm:col-span-2"
           />
           <select
@@ -345,6 +399,16 @@ function QuizSection({ language, t }) {
       </div>
 
       <ErrorBanner error={error} />
+
+      {offTopicMsg && (
+        <div className="eco-card flex items-start gap-3 border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-950">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">{t.offTopicTitle}</p>
+            <p className="mt-0.5 text-xs text-amber-900">{offTopicMsg}</p>
+          </div>
+        </div>
+      )}
 
       {result && (
         <div className="eco-card animate-fade-up border border-emerald-200 bg-emerald-50/75 p-6 text-center">
