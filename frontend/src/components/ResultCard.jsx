@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toPng } from "html-to-image";
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Download,
   MapPin,
   MessageCircle,
   Recycle,
@@ -145,12 +147,50 @@ function CroppedItemThumb({ src, bbox, material, category, color }) {
   );
 }
 
+const GROUP_META = {
+  plastic: { color: "#EC4899", border: "#F472B6", bg: "#FDF2F8" },
+  metal: { color: "#16A34A", border: "#4ADE80", bg: "#F0FDF4" },
+  paper: { color: "#7C3AED", border: "#A78BFA", bg: "#F5F3FF" },
+  glass: { color: "#EA580C", border: "#FB923C", bg: "#FFF7ED" },
+  organic: { color: "#0D9488", border: "#2DD4BF", bg: "#F0FDFA" },
+  electronic: { color: "#D97706", border: "#FBBF24", bg: "#FFFBEB" },
+  hazardous: { color: "#1E3A8A", border: "#60A5FA", bg: "#EFF6FF" },
+  other: { color: "#475569", border: "#94A3B8", bg: "#F8FAFC" },
+};
+
+function resolveGroupKey(item) {
+  const cat = String(item.category || "").toLowerCase();
+  const mat = `${item.material || ""} ${item.item_name || ""}`.toLowerCase();
+  if (cat === "electronic" || item.is_ewaste || /battery|charger|cable|bulb|cfl|led|pcb|phone|e-waste/.test(mat)) {
+    return "electronic";
+  }
+  if (cat === "hazardous" || /syringe|medicine|tablet|acid|paint|pesticide|bleach|chemical|lighter|aerosol/.test(mat)) {
+    return "hazardous";
+  }
+  if (cat === "biodegradable" || /organic|banana|fruit|veg|food|peel|bread|leaf|leaves|flower|tea|coffee|egg/.test(mat)) {
+    return "organic";
+  }
+  if (/metal|aluminum|aluminium|steel|tin|foil|can\b/.test(mat)) {
+    return "metal";
+  }
+  if (/glass|mirror/.test(mat)) {
+    return "glass";
+  }
+  if (/paper|cardboard|newspaper|tissue|carton|cupboard|roll/.test(mat)) {
+    return "paper";
+  }
+  if (/plastic|pet\b|hdpe|ldpe|bottle|bag|cover|wrapper|pouch|cutlery|straw|cup|container/.test(mat) && cat !== "residual") {
+    return "plastic";
+  }
+  if (cat === "residual") {
+    return /wrapper|cutlery|straw|plastic|poly|bag|cover/.test(mat) ? "plastic" : "other";
+  }
+  return "other";
+}
+
 function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
-  // Summarize counts per category
-  const counts = items.reduce((acc, it) => {
-    acc[it.category] = (acc[it.category] || 0) + 1;
-    return acc;
-  }, {});
+  const boardRef = useRef(null);
+  const [downloading, setDownloading] = useState(false);
 
   const handleCardClick = (idx) => {
     onSelect(idx);
@@ -160,51 +200,157 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
     }
   };
 
-  return (
-    <section className="eco-card animate-fade-up overflow-hidden border border-emerald-200/70">
-      {/* Header */}
-      <div className="border-b border-emerald-950/[0.06] bg-gradient-to-r from-emerald-50/80 via-white to-sky-50/60 px-5 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm">
-              <MapPin className="h-4.5 w-4.5 h-[18px] w-[18px]" />
-            </span>
-            <div>
-              <h3 className="text-base font-extrabold tracking-tight text-emerald-950 sm:text-lg">
-                {t.visualMapTitle} ({items.length})
-              </h3>
-              <p className="text-[11px] text-slate-600 sm:text-xs">{t.visualMapSub}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.entries(counts).map(([cat, count]) => {
-              const st = getCategoryStyle(cat);
-              return (
-                <span
-                  key={cat}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-bold shadow-sm"
-                  style={{ borderColor: `${st.color}55`, color: st.color }}
-                >
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: st.color }} />
-                  {count} {t[`cat_${cat}`] || st.label}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+  const handleDownloadBoard = async () => {
+    if (!boardRef.current || downloading) return;
+    setDownloading(true);
+    try {
+      const dataUrl = await toPng(boardRef.current, { pixelRatio: 2, cacheBust: true, backgroundColor: "#ffffff" });
+      const link = document.createElement("a");
+      link.download = `ecolens-waste-segregation-${Date.now()}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch {
+      // ignore download error gracefully
+    } finally {
+      setDownloading(false);
+    }
+  };
 
-      {/* Left Photo Map + Right Color-Coded Item Breakdown Grid */}
-      <div className={`grid gap-4 p-4 sm:p-5 ${previewUrl ? "lg:grid-cols-12" : ""}`}>
+  // Group items by Waste Category / Material (just like the reference infographic!)
+  const grouped = {};
+  items.forEach((item, idx) => {
+    const gk = resolveGroupKey(item);
+    if (!grouped[gk]) grouped[gk] = [];
+    grouped[gk].push({ item, idx });
+  });
+  const groupOrder = ["plastic", "metal", "paper", "glass", "organic", "electronic", "hazardous", "other"];
+  const activeGroups = groupOrder.filter((g) => grouped[g]?.length > 0);
+
+  return (
+    <section className="space-y-4">
+      {/* Downloadable Category-Grouped Segregation Infographic Board */}
+      <div
+        ref={boardRef}
+        className="eco-card animate-fade-up overflow-hidden border-2 border-slate-200/80 bg-white p-4 shadow-lg sm:p-6"
+      >
+        {/* Top Navy Pill Banner + Download Button */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-[#0B2E6F] px-5 py-2 text-center text-sm font-extrabold tracking-tight text-white shadow-md sm:text-lg">
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" />
+            <span>{t.boardTitle}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleDownloadBoard}
+            disabled={downloading}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-100 disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{t.downloadBoardBtn}</span>
+          </button>
+        </div>
+
+        {/* Category-Grouped Colored Boxes (exact infographic style!) */}
+        <div className={`grid gap-4 ${activeGroups.length === 1 ? "grid-cols-1" : "md:grid-cols-2"}`}>
+          {activeGroups.map((gk) => {
+            const gm = GROUP_META[gk] || GROUP_META.other;
+            const entries = grouped[gk];
+            return (
+              <div
+                key={gk}
+                className="overflow-hidden rounded-[1.5rem] border-[3px] bg-white shadow-sm"
+                style={{ borderColor: gm.color }}
+              >
+                {/* Solid Colored Pill Header */}
+                <div
+                  className="flex items-center justify-between px-4 py-2 text-white"
+                  style={{ backgroundColor: gm.color }}
+                >
+                  <h4 className="text-base font-extrabold tracking-tight sm:text-lg">
+                    {t[`grp_${gk}`] || gk}
+                  </h4>
+                  <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs font-bold">
+                    {entries.length}
+                  </span>
+                </div>
+
+                {/* Cropped Real Items inside the Category Box */}
+                <div
+                  className={`grid gap-2.5 p-3 ${
+                    entries.length === 1
+                      ? "grid-cols-1"
+                      : entries.length === 2
+                      ? "grid-cols-2"
+                      : "grid-cols-2 sm:grid-cols-3"
+                  }`}
+                >
+                  {entries.map(({ item, idx }) => {
+                    const st = getCategoryStyle(item.category);
+                    const active = selectedIdx === idx;
+                    return (
+                      <button
+                        key={`g-item-${idx}`}
+                        type="button"
+                        onClick={() => handleCardClick(idx)}
+                        onMouseEnter={() => onSelect(idx)}
+                        onMouseLeave={() => onSelect(null)}
+                        className={`group flex flex-col overflow-hidden rounded-xl border bg-white p-2 text-left transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
+                          active ? "ring-2 shadow-md" : "border-slate-200/80"
+                        }`}
+                        style={active ? { borderColor: st.color, boxShadow: `0 0 0 2px ${st.color}40` } : undefined}
+                      >
+                        <div className="relative w-full">
+                          <CroppedItemThumb
+                            src={previewUrl}
+                            bbox={item.bbox}
+                            material={item.material}
+                            category={item.category}
+                            color={st.color}
+                          />
+                          <span
+                            style={{ backgroundColor: st.color }}
+                            className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white shadow ring-2 ring-white"
+                          >
+                            {idx + 1}
+                          </span>
+                        </div>
+                        <p className="mt-2 line-clamp-1 text-xs font-extrabold text-slate-900">
+                          {item.item_name}
+                        </p>
+                        <span
+                          className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold text-white"
+                          style={{ backgroundColor: st.color }}
+                        >
+                          {t[`cat_${item.category}`] || st.label}
+                        </span>
+                        <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-slate-600">
+                          {item.disposal_steps?.[0] || item.explanation}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Original Uploaded Photo with Numbered Bounding Box Pins (collapsible side-by-side reference) */}
         {previewUrl && (
-          <div className="lg:col-span-5">
-            <div className="relative mx-auto overflow-hidden rounded-2xl border border-emerald-950/10 bg-slate-100 shadow-inner">
+          <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 sm:p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                {t.visualMapTitle} ({items.length})
+              </span>
+              <span className="text-[10px] font-medium text-slate-500">{t.clickToHighlight}</span>
+            </div>
+            <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-inner">
               <img
                 src={previewUrl}
                 alt="Analyzed waste map"
-                className="block w-full max-h-[380px] object-contain"
+                className="block max-h-[340px] w-auto max-w-full object-contain"
               />
-              {/* Interactive bounding-box highlights & numbered pins */}
               {items.map((item, idx) => {
                 const st = getCategoryStyle(item.category);
                 const active = selectedIdx === idx;
@@ -229,9 +375,9 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                       height: `${Math.max(8, y2 - y1)}%`,
                       borderColor: st.color,
                       backgroundColor: active ? `${st.color}30` : `${st.color}12`,
-                      opacity: dimmed ? 0.35 : 1,
+                      opacity: dimmed ? 0.3 : 1,
                     }}
-                    className={`absolute rounded-xl border-2 transition-all duration-200 focus:outline-none ${
+                    className={`absolute rounded-lg border-2 transition-all duration-200 focus:outline-none ${
                       active ? "z-20 ring-2 ring-white shadow-lg" : "z-10 hover:z-20"
                     }`}
                   >
@@ -245,81 +391,8 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                 );
               })}
             </div>
-            <p className="mt-2 text-center text-[10px] font-medium text-slate-500">
-              {t.clickToHighlight}
-            </p>
           </div>
         )}
-
-        <div className={previewUrl ? "lg:col-span-7" : ""}>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {items.map((item, idx) => {
-              const st = getCategoryStyle(item.category);
-              const active = selectedIdx === idx;
-              return (
-                <button
-                  key={`tile-${idx}`}
-                  type="button"
-                  onClick={() => handleCardClick(idx)}
-                  onMouseEnter={() => onSelect(idx)}
-                  onMouseLeave={() => onSelect(null)}
-                  className={`group overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
-                    active ? "ring-2 shadow-md" : "border-slate-200/80"
-                  }`}
-                  style={active ? { borderColor: st.color, boxShadow: `0 0 0 2px ${st.color}33` } : undefined}
-                >
-                  {/* Solid colored category header strip */}
-                  <div
-                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-white"
-                    style={{ backgroundColor: st.color }}
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-extrabold">
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/25 text-[10px]">
-                        {idx + 1}
-                      </span>
-                      <span className="truncate">{item.item_name}</span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide">
-                      {t[`cat_${item.category}`] || st.label}
-                    </span>
-                  </div>
-
-                  {/* Cropped item image + description + disposal & recycle summary */}
-                  <div className="space-y-2 p-2.5 text-[11px] leading-snug text-slate-700">
-                    <CroppedItemThumb
-                      src={previewUrl}
-                      bbox={item.bbox}
-                      material={item.material}
-                      category={item.category}
-                      color={st.color}
-                    />
-                    {item.explanation && (
-                      <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-600">
-                        {item.explanation}
-                      </p>
-                    )}
-                    <div className="space-y-1 border-t border-slate-100 pt-1.5">
-                      <div className="flex items-start gap-1.5">
-                        <Trash2 className="mt-0.5 h-3 w-3 shrink-0" style={{ color: st.color }} />
-                        <p className="line-clamp-2">
-                          <strong className="text-slate-900">{t.disposeShort}:</strong>{" "}
-                          {item.disposal_steps?.[0] || item.bin_label}
-                        </p>
-                      </div>
-                      <div className="flex items-start gap-1.5">
-                        <Recycle className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
-                        <p className="line-clamp-2">
-                          <strong className="text-slate-900">{t.recycleShort}:</strong>{" "}
-                          {item.recycling_reuse_tips?.[0] || item.waste_reduction_tip}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </section>
   );
