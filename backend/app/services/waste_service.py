@@ -64,6 +64,66 @@ def _normalize_category(raw: str | None) -> WasteCategory:
         return WasteCategory.residual
 
 
+def _apply_strict_bin_override(
+    raw_item: dict[str, Any],
+    english_hint: str,
+    lang: str,
+) -> dict[str, Any]:
+    """Deterministic safety-net rules so obvious items NEVER get misclassified into the wrong bin."""
+    hint = f"{english_hint} {raw_item.get('item_name', '')} {raw_item.get('material', '')}".lower()
+    # Electronic / e-waste (highest priority safety rule)
+    ewaste_terms = (
+        "battery", "batteries", "aa cell", "aaa cell", "lithium", "power bank",
+        "charger", "usb cable", "circuit board", "motherboard", "pcb", "cfl",
+        "led bulb", "fluorescent bulb", "smartphone", "earbuds", "earphone",
+        "router", "keyboard", "remote control", "e-waste", "electronic waste",
+    )
+    if any(t in hint for t in ewaste_terms):
+        raw_item["category"] = "electronic"
+        raw_item["is_ewaste"] = True
+        return raw_item
+
+    # Hazardous / biomedical
+    hazard_terms = (
+        "syringe", "needle", "blood", "band-aid", "bandage", "expired medicine",
+        "paracetamol", "tablet", "pesticide", "rat poison", "paint thinner",
+        "oil paint", "cleaning acid", "toilet cleaner", "bleach", "acetone",
+        "nail polish remover", "aerosol", "brake fluid", "mercury thermometer",
+    )
+    if any(t in hint for t in hazard_terms):
+        raw_item["category"] = "hazardous"
+        return raw_item
+
+    # Non-recyclable residual (common LLM mistake: putting wrappers/cutlery/straws/ceramic in recyclable!)
+    residual_terms = (
+        "snack wrapper", "chips wrapper", "chip bag", "multi-layer", "multilayer",
+        "foil wrapper", "foil-lined", "candy wrapper", "chocolate wrapper",
+        "biscuit wrapper", "noodle wrapper", "sachet", "lays", "kurkure",
+        "straw", "cutlery", "plastic spoon", "plastic fork", "plastic knife",
+        "styrofoam", "thermocol", "diaper", "sanitary", "cigarette",
+        "used tissue", "wet tissue", "soiled tissue", "ear bud", "cotton swab",
+        "ceramic", "porcelain", "mirror", "greasy pizza", "oil-soaked pizza",
+        "laminated cup", "paper coffee cup", "rubber slipper", "soiled wrapper",
+        "dirty wrapper", "contaminated plastic", "plastic film wrapper",
+    )
+    if any(t in hint for t in residual_terms):
+        raw_item["category"] = "residual"
+        return raw_item
+
+    # Pure organic / biodegradable food scraps
+    bio_terms = (
+        "banana peel", "fruit peel", "vegetable peel", "food scrap", "apple core",
+        "onion skin", "tea leaf", "tea leaves", "coffee ground", "egg shell",
+        "eggshell", "cooked rice", "leftover food", "stale bread", "rotten tomato",
+        "coconut husk", "fallen leaf", "dried leaf", "marigold", "flower waste",
+    )
+    if any(t in hint for t in bio_terms):
+        raw_item["category"] = "biodegradable"
+        return raw_item
+
+    return raw_item
+
+
 def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedItem:
     cat = _normalize_category(raw.get("category"))
     meta = CATEGORY_META[cat.value]
@@ -153,6 +213,12 @@ def _classification_schema_instructions(lang: str) -> str:
 }}
 Rules:
 - Use ONLY these 5 categories: biodegradable, recyclable, hazardous, electronic, residual.
+- STRICT 5-BIN ACCURACY RULES (never violate these!):
+  * `electronic`: batteries (AA/AAA/lithium), chargers, USB cables, bulbs (LED/CFL), PCBs, remotes, phones, earbuds, routers. ALWAYS set `is_ewaste=true` and give a strong `safety_warning`.
+  * `hazardous`: expired medicines, syringes/medical waste, paints, thinners, pesticides, acids, bleach, aerosols, mercury thermometers. ALWAYS give a strong `safety_warning`.
+  * `biodegradable`: banana/fruit/vegetable peels, food scraps, bread, tea leaves, coffee grounds, eggshells, flowers, leaves, coconut husk.
+  * `residual` (NON-RECYCLABLE — DO NOT mark these as recyclable!): multi-layer/foil-lined snack/chips wrappers (Lays, biscuits, candy sachets), single-use plastic cutlery/spoons/forks/straws, styrofoam/thermocol, greasy/oily pizza box bases, laminated paper cups, wet/used tissues, diapers, broken mirrors, ceramic mugs, cigarette butts, worn rubber slippers, dirty/unwashable mixed waste.
+  * `recyclable`: ONLY clean, dry rigid PET/HDPE plastic bottles, clean plastic containers/jars/caps, clean washed milk pouches, aluminum/steel cans, clean glass bottles/jars, dry clean paper/cardboard. (Note: broken glass gets a sharp-object `safety_warning`!)
 - Write item_name, contamination_note, explanation, disposal_steps, recycling_reuse_tips, waste_reduction_tip, safety_warning, and retake_message ENTIRELY in {lang_label} script (no unnecessary English mixing).
 - OFF-TOPIC / UNRELATED CHECK: If the user's text input is NOT about a physical waste item, material, recycling, composting, or disposal (for example: celebrities, movies, sports, coding, math, weather, random gibberish), DO NOT invent a waste classification! Instead set `needs_retake=true`, `items=[]`, and set `retake_message` to a polite message in {lang_label} asking them to enter a waste-related item (e.g., plastic bottle, oily pizza box, old battery, vegetable peels).
 - Order `items` with the MOST prominent/largest waste item or group FIRST.
@@ -192,14 +258,16 @@ class WasteService:
             "(2) explains that it is not a waste/recycling item, and "
             "(3) politely asks the user to upload a waste-related image (such as plastic bottles, food scraps, cardboard, batteries, or e-waste).\n"
             "- If the image IS waste-related, set `is_waste_related`: true, `needs_retake`: false, "
-            "`retake_message`: null, and list ALL DISTINCT visible waste items SEPARATELY (up to 10 items, "
-            "even in a mixed pile — e.g., list 'Plastic bottles', 'Plastic bags/covers', 'Snack/chips wrappers', "
-            "'Plastic cups/containers', 'Aluminum cans', 'Banana peel / fruit scraps', 'Glass bottles', "
-            "'Paper / tissues', 'AA battery' separately rather than lumping everything into one vague 'mixed waste' entry!). "
+            "`retake_message`: null, and inspect EVERY corner (including inside mixed piles!) to list "
+            "ALL DISTINCT visible waste items SEPARATELY (up to 10 items). Do NOT lump everything into "
+            "a vague 'mixed waste pile' entry — name specific items like 'Plastic soda bottles', "
+            "'Plastic carry bags / covers', 'Multi-layer snack/chips wrappers', 'Single-use plastic cutlery & straws', "
+            "'Plastic cups / food containers', 'Banana peel / fruit scraps', 'Aluminum soda can', "
+            "'Broken glass bottle', 'AA battery', 'Soiled paper / tissue' accurately!\n"
             "Order them from largest/most dominant in the photo to smallest.\n"
             "For EACH item, estimate an approximate normalized bounding box `bbox: [x1, y1, x2, y2]` "
             "as integers from 0 to 100 (percentage of image width/height: left, top, right, bottom) pointing to where that item sits in the photo.\n"
-            "Record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted).\n"
+            "Record exact material and physical condition (clean, dry, wet, greasy, foil-lined, multi-layer, bruised, broken, swollen, rusted).\n"
             'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
             '"needs_retake": bool, "retake_message": str|null, '
             '"detected": [{"item_name": str, "material": str, "condition": str, "bbox": [int, int, int, int]}]}'
@@ -305,10 +373,15 @@ class WasteService:
         )
         cls_json = extract_json(raw_cls)
         raw_items = cls_json.get("items") or []
-        # Backfill bbox from Pass 1 if Pass 2 omitted it
+        # Backfill bbox & run deterministic safety-net bin verification (works in ALL 5 languages!)
         for idx, it in enumerate(raw_items):
-            if not it.get("bbox") and idx < len(detected_list) and detected_list[idx].get("bbox"):
-                it["bbox"] = detected_list[idx]["bbox"]
+            eng_hint = ""
+            if idx < len(detected_list):
+                d = detected_list[idx]
+                eng_hint = f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
+                if not it.get("bbox") and d.get("bbox"):
+                    it["bbox"] = d["bbox"]
+            _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
 
         return self._persist_and_respond(
@@ -352,7 +425,10 @@ class WasteService:
             trace_name="rag-classify-text",
         )
         data = extract_json(raw)
-        items = [_build_classified_item(it, lang) for it in (data.get("items") or [])]
+        raw_items = data.get("items") or []
+        for it in raw_items:
+            _apply_strict_bin_override(it, text, lang)
+        items = [_build_classified_item(it, lang) for it in raw_items]
 
         return self._persist_and_respond(
             input_type="text",
