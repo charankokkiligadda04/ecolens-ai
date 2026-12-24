@@ -143,10 +143,13 @@ function CroppedItemThumb({ src, bbox, itemName, material, category, isEwaste, c
 
   return (
     <div
-      className="flex h-24 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-white via-slate-50/70 to-white p-1.5"
-      style={{ borderColor: `${color}35` }}
+      className="flex h-28 w-full items-center justify-center rounded-xl bg-gradient-to-b from-slate-50/90 via-white to-slate-50/70 p-2 shadow-[inset_0_1px_4px_rgba(15,23,42,0.05)] ring-1 ring-slate-200/70"
     >
-      <ItemIllustration itemKey={specificKey} className="h-[74px] w-[88px] drop-shadow-sm" />
+      <ItemIllustration
+        itemKey={specificKey}
+        itemName={itemName}
+        className="h-[88px] w-[106px] drop-shadow-[0_6px_10px_rgba(15,23,42,0.12)] transition-transform duration-300 group-hover:scale-105"
+      />
     </div>
   );
 }
@@ -176,9 +179,12 @@ function resolveGroupKey(item) {
     return "hazardous";
   }
 
-  // 2. Specific physical materials BEFORE generic words like "food" or "foil"
-  //    (fixes "Multi-layer snack/chips wrappers" -> Plastic, "Metal food cans" -> Metal, "Plastic food containers" -> Plastic!)
-  if (/wrapper|chips|snack|sachet|candy|chocolate|biscuit|lays|kurkure|plastic|pet\b|hdpe|ldpe|poly|bag\b|bags\b|cover\b|covers\b|pouch|cutlery|straw|bottle|caps\b|container/.test(both) && !/glass|amber bottle/.test(both)) {
+  // 2. Check PAPER & PAPER BAGS BEFORE generic "bag" so "Brown paper bag" goes to Paper Waste!
+  if (/paper bag|kraft|brown bag|paper|cardboard|newspaper|carton|cupboard|roll|corrugated/.test(both) && !/plastic/.test(both)) {
+    return "paper";
+  }
+  // 3. Plastic & multi-layer wrappers BEFORE "foil"
+  if (/wrapper|chips|snack|sachet|candy|chocolate|biscuit|lays|kurkure|plastic|pet\b|hdpe|ldpe|poly|trash bag|garbage bag|bag\b|bags\b|cover\b|covers\b|pouch|cutlery|straw|bottle|caps\b|container/.test(both) && !/glass|amber bottle/.test(both)) {
     return "plastic";
   }
   if (/metal|aluminum|aluminium|steel|tin|foil|soda can|beverage can|\bcan\b|\bcans\b/.test(both)) {
@@ -186,9 +192,6 @@ function resolveGroupKey(item) {
   }
   if (/\bglass\b|mirror|amber bottle/.test(both)) {
     return "glass";
-  }
-  if (/paper|cardboard|newspaper|carton|cupboard|roll|corrugated|box\b/.test(both)) {
-    return "paper";
   }
 
   // 3. Organic / biodegradable ONLY for true food scraps & plant matter
