@@ -55,8 +55,9 @@ export function resolveSpecificItemKey(itemName = "", material = "", category = 
   // Organic / Food items FIRST if clearly edible/plant/biodegradable (prevents "bread rolls" matching cardboard "roll"!)
   if (
     (cat === "biodegradable" && !/\b(paper|cardboard|box|bag|cup)\b/.test(s)) ||
-    /\b(bread|rolls?|loaf|loaves|banana|apple|orange|lemon|citrus|mango|vegetable|vegetables|tomato|onion|cabbage|lettuce|eggplant|zucchini|cucumber|celery|pepper|food scrap|leftover|peel|tea|coffee|leaf|leaves|flower)\b/.test(s)
+    /\b(bread|rolls?|loaf|loaves|banana|apple|orange|lemon|citrus|mango|vegetable|vegetables|tomato|onion|garlic|cabbage|lettuce|eggplant|zucchini|cucumber|celery|pepper|pumpkin|seeds?|cores?|egg|eggshell|eggshells|food scrap|leftover|peel|peels|tea|coffee|leaf|leaves|flower)\b/.test(s)
   ) {
+    if (/\b(egg|eggshell|eggshells)\b/.test(s)) return "eggshell";
     if (/\bbanana\b/.test(s)) return "banana";
     if (/\b(apple|orange|lemon|citrus|mango|fruit)\b/.test(s)) return "fruit";
     if (/\b(tea|coffee)\b/.test(s)) return "tea_coffee";
@@ -436,6 +437,19 @@ export function ItemIllustration({ itemKey = "plastic_bottle", itemName = "", cl
         <svg viewBox="0 0 96 80" className={className} fill="none">
           <ellipse cx="48" cy="44" rx="34" ry="24" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="2.5" />
           <ellipse cx="48" cy="44" rx="23" ry="15" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2" />
+        </svg>
+      );
+
+    case "eggshell":
+      return (
+        <svg viewBox="0 0 96 80" className={className} fill="none">
+          <ellipse cx="48" cy="70" rx="28" ry="4" fill="#78350F" opacity="0.14" />
+          {/* Back cracked brown eggshell */}
+          <path d="M40 48c0-14 9-24 20-24s20 10 20 24c0 9-8 16-20 16s-20-7-20-16Z" fill="#D6A36A" stroke="#78350F" strokeWidth="2" />
+          <path d="M42 44l7-6 6 5 7-6 6 5 8-5" stroke="#FFFBEB" strokeWidth="2.5" strokeLinejoin="round" />
+          {/* Front white cracked eggshell half */}
+          <path d="M18 46l7-7 7 6 7-7 7 6 7-5v13c0 10-8 16-18 16s-17-6-17-16V46Z" fill="#FEF3C7" stroke="#92400E" strokeWidth="2" />
+          <path d="M26 52c3 5 8 8 14 8" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" opacity="0.8" />
         </svg>
       );
 

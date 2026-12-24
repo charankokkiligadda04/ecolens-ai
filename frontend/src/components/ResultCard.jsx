@@ -76,31 +76,26 @@ function localizeSourceLabel(src, t) {
   return src?.section || t.subGuides;
 }
 
-function CroppedItemThumb({ src, bbox, polygon, itemName, material, category, isEwaste, color }) {
+function CroppedItemThumb({ src, bbox, polygon, itemName, material, category, isEwaste, visualType, color }) {
   const [thumbUrl, setThumbUrl] = useState(null);
 
   useEffect(() => {
     setThumbUrl(null);
+    // Only perform real pixel crops when an exact polygon mask exists (from Roboflow segmentation).
+    // Approximate LLM boxes can drift onto nearby objects (e.g., showing a knife for "Eggshells"),
+    // so without a real mask we display our crisp matching color-aware ItemIllustration instead!
     const hasPoly = Array.isArray(polygon) && polygon.length >= 3;
-    const hasBox = Array.isArray(bbox) && bbox.length === 4;
-    if (!src || (!hasPoly && !hasBox)) return;
+    if (!src || !hasPoly) return;
 
-    let x1, y1, x2, y2;
-    if (hasBox) {
-      [x1, y1, x2, y2] = bbox;
-    } else {
-      const xs = polygon.map((p) => p[0]);
-      const ys = polygon.map((p) => p[1]);
-      x1 = Math.min(...xs);
-      x2 = Math.max(...xs);
-      y1 = Math.min(...ys);
-      y2 = Math.max(...ys);
-    }
+    const xs = polygon.map((p) => p[0]);
+    const ys = polygon.map((p) => p[1]);
+    const x1 = Math.min(...xs);
+    const x2 = Math.max(...xs);
+    const y1 = Math.min(...ys);
+    const y2 = Math.max(...ys);
     const bw = x2 - x1;
     const bh = y2 - y1;
-    // Allow polygon cutouts up to 85% (exact pixel masks never look cluttered!); tighten box-only crops to <=48%
-    const maxDim = hasPoly ? 85 : 48;
-    if (bw < 5 || bh < 5 || bw > maxDim || bh > maxDim) return;
+    if (bw < 5 || bh < 5 || bw > 88 || bh > 88) return;
 
     let cancelled = false;
     const img = new Image();
@@ -168,7 +163,7 @@ function CroppedItemThumb({ src, bbox, polygon, itemName, material, category, is
     );
   }
 
-  const specificKey = resolveSpecificItemKey(itemName, material, category, isEwaste);
+  const specificKey = visualType || resolveSpecificItemKey(itemName, material, category, isEwaste);
 
   return (
     <div
@@ -195,6 +190,12 @@ const GROUP_META = {
 };
 
 function resolveGroupKey(item) {
+  // Primary source of truth: structured AI `material_group` (works accurately across ALL 5 languages!)
+  const aiGroup = String(item.material_group || "").trim().toLowerCase();
+  if (aiGroup && GROUP_META[aiGroup]) {
+    return aiGroup;
+  }
+
   const cat = String(item.category || "").toLowerCase();
   const mat = String(item.material || "").toLowerCase();
   const name = String(item.item_name || "").toLowerCase();
@@ -472,6 +473,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                             material={item.material}
                             category={item.category}
                             isEwaste={item.is_ewaste}
+                            visualType={item.visual_type}
                             color={gm.color}
                           />
                           <span

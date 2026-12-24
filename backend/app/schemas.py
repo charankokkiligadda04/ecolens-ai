@@ -41,6 +41,8 @@ class ClassifiedItem(BaseModel):
     bbox: list[float] | None = None
     point: list[float] | None = None
     polygon: list[list[float]] | None = None
+    material_group: str | None = None
+    visual_type: str | None = None
 
 
 class ClassificationResponse(BaseModel):

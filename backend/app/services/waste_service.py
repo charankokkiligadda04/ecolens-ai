@@ -200,6 +200,27 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         if len(cleaned) >= 3:
             polygon = cleaned
 
+    valid_groups = {"plastic", "metal", "paper", "glass", "organic", "electronic", "hazardous", "other"}
+    raw_grp = str(raw.get("material_group") or "").strip().lower()
+    mat_group = raw_grp if raw_grp in valid_groups else None
+    if not mat_group:
+        if cat == WasteCategory.electronic or is_ewaste:
+            mat_group = "electronic"
+        elif cat == WasteCategory.hazardous:
+            mat_group = "hazardous"
+        elif cat == WasteCategory.biodegradable:
+            mat_group = "organic"
+        else:
+            m_low = str(raw.get("material") or "").lower()
+            for g in ("plastic", "metal", "paper", "glass", "organic"):
+                if g in m_low:
+                    mat_group = g
+                    break
+            mat_group = mat_group or "other"
+
+    raw_vt = str(raw.get("visual_type") or "").strip().lower()
+    visual_type = raw_vt or None
+
     return ClassifiedItem(
         item_name=str(raw.get("item_name") or "Unknown item"),
         material=str(raw.get("material") or "mixed"),
@@ -219,6 +240,8 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         bbox=bbox,
         point=point,
         polygon=polygon,
+        material_group=mat_group,
+        visual_type=visual_type,
     )
 
 
@@ -232,6 +255,8 @@ def _classification_schema_instructions(lang: str) -> str:
     {{
       "item_name": "specific name of item",
       "material": "plastic | paper | metal | glass | organic | e-waste | hazardous | mixed",
+      "material_group": "plastic | metal | paper | glass | organic | electronic | hazardous | other",
+      "visual_type": "plastic_bottle | plastic_bag | trash_bag | paper_bag | wrapper | milk_pouch | plastic_cup | plastic_box | cutlery | bottle_cap | soda_can | tin_can | foil | glass_bottle | ceramic | cardboard | paper | paper_plate | tissue | eggshell | banana | fruit | tea_coffee | leaf | food_scraps | battery | bulb | cable | electronics | syringe | medicine | chemical | other_residual",
       "category": "biodegradable | recyclable | hazardous | electronic | residual",
       "confidence": 0.0 to 1.0,
       "contamination_note": "note if greasy/wet/dirty/damaged, else null",
@@ -254,6 +279,8 @@ Rules:
   * `biodegradable`: banana/fruit/vegetable peels, food scraps, bread, tea leaves, coffee grounds, eggshells, flowers, leaves, coconut husk.
   * `residual` (NON-RECYCLABLE — DO NOT mark these as recyclable!): multi-layer/foil-lined snack/chips wrappers (Lays, biscuits, candy sachets), single-use plastic cutlery/spoons/forks/straws, styrofoam/thermocol, greasy/oily pizza box bases, laminated paper cups, wet/used tissues, diapers, broken mirrors, ceramic mugs, cigarette butts, worn rubber slippers, dirty/unwashable mixed waste.
   * `recyclable`: ONLY clean, dry rigid PET/HDPE plastic bottles, clean plastic containers/jars/caps, clean washed milk pouches, aluminum/steel cans, clean glass bottles/jars, dry clean paper/cardboard. (Note: broken glass gets a sharp-object `safety_warning`!)
+- Keep JSON keys, `category`, `material_group`, and `visual_type` enum values strictly in English.
+- Choose `material_group` based strictly on the ACTUAL physical substance (e.g., bread/vegetables/eggshells -> `organic`, NOT paper; brown paper bag -> `paper`, NOT plastic; metal food can -> `metal`, NOT organic; multi-layer chips/snack wrapper -> `plastic` group with `category="residual"`).
 - Write item_name, contamination_note, explanation, disposal_steps, recycling_reuse_tips, waste_reduction_tip, safety_warning, and retake_message ENTIRELY in {lang_label} script (no unnecessary English mixing).
 - OFF-TOPIC / UNRELATED CHECK: If the user's text input is NOT about a physical waste item, material, recycling, composting, or disposal (for example: celebrities, movies, sports, coding, math, weather, random gibberish), DO NOT invent a waste classification! Instead set `needs_retake=true`, `items=[]`, and set `retake_message` to a polite message in {lang_label} asking them to enter a waste-related item (e.g., plastic bottle, oily pizza box, old battery, vegetable peels).
 - Order `items` with the MOST prominent/largest waste item or group FIRST.
@@ -373,7 +400,8 @@ class WasteService:
             "'Plastic cups / food containers', 'Banana peel / fruit scraps', 'Aluminum soda can', "
             "'Broken glass bottle', 'AA battery', 'Soiled paper / tissue' accurately!\n"
             "Order them from largest/most dominant in the photo to smallest.\n"
-            "For EACH item, give BOTH:\n"
+            "- IGNORE non-waste background objects and tools (e.g., clean kitchen knives, chopping boards, tables, floors, hands, walls, credit watermarks) — identify ONLY actual waste/disposable/recyclable items!\n"
+            "- For EACH item, give BOTH:\n"
             "- `point: [x, y]` — integer coordinates (0..100% width, height) placing a dot DIRECTLY ON that exact visible item (e.g., center of the bottle, banana peel, can, bag, glass, battery).\n"
             "- `bbox: [x1, y1, x2, y2]` — a TIGHT bounding box (0..100%) around ONE representative visible example of that item (typically 10-35% wide/tall — NEVER draw a giant box around the whole waste pile!).\n"
             "Record exact material and physical condition (clean, dry, wet, greasy, foil-lined, multi-layer, bruised, broken, swollen, rusted).\n"
@@ -499,6 +527,15 @@ class WasteService:
                     it["polygon"] = d["polygon"]
             _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
+        # Remove duplicate item entries (keeps highest-order distinct item cleanly)
+        seen_names: set[str] = set()
+        deduped_items: list[ClassifiedItem] = []
+        for it in items:
+            key = it.item_name.strip().lower()
+            if key and key not in seen_names:
+                seen_names.add(key)
+                deduped_items.append(it)
+        items = deduped_items
 
         return self._persist_and_respond(
             input_type="image",
@@ -545,6 +582,15 @@ class WasteService:
         for it in raw_items:
             _apply_strict_bin_override(it, text, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
+        # Remove duplicate item entries (keeps highest-order distinct item cleanly)
+        seen_names: set[str] = set()
+        deduped_items: list[ClassifiedItem] = []
+        for it in items:
+            key = it.item_name.strip().lower()
+            if key and key not in seen_names:
+                seen_names.add(key)
+                deduped_items.append(it)
+        items = deduped_items
 
         return self._persist_and_respond(
             input_type="text",
