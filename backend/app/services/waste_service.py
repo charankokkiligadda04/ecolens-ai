@@ -491,8 +491,13 @@ class WasteService:
         rag_chunks = rag_service.search(rag_query)
 
         # Pass 2: RAG-grounded 5-category classification & multilingual disposal guidance
+        # Strip heavy `polygon` arrays before sending to the LLM; Python backfills them directly after Pass 2.
+        prompt_detected = [
+            {k: v for k, v in d.items() if k != "polygon"}
+            for d in detected_list
+        ]
         classify_prompt = (
-            f"Detected items from user's uploaded photo (preserve EVERY distinct item as its own entry in `items`, preserving its `bbox` if provided):\n{detected_list}\n\n"
+            f"Detected items from user's uploaded photo (preserve EVERY distinct item as its own entry in `items`, keeping the exact order and preserving its `bbox` if provided):\n{prompt_detected}\n\n"
             f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
             f"Keep each item's explanation concise (1-2 sentences), disposal_steps short (2-3 steps), and recycling_reuse_tips practical (1-2 tips) so ALL detected items fit cleanly in JSON. "
             f"If an item is brand new/not directly mentioned in the rules above, apply the closest "
@@ -513,24 +518,33 @@ class WasteService:
         )
         cls_json = extract_json(raw_cls)
         raw_items = cls_json.get("items") or []
-        # Backfill bbox/point & run deterministic safety-net bin verification (works in ALL 5 languages!)
+        # Backfill bbox/point/polygon & run deterministic safety-net bin verification (works in ALL 5 languages!)
         for idx, it in enumerate(raw_items):
             eng_hint = ""
             if idx < len(detected_list):
                 d = detected_list[idx]
                 eng_hint = f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
-                if not it.get("bbox") and d.get("bbox"):
-                    it["bbox"] = d["bbox"]
-                if not it.get("point") and d.get("point"):
-                    it["point"] = d["point"]
-                if not it.get("polygon") and d.get("polygon"):
+                if d.get("polygon"):
+                    # Keep exact Roboflow geometry so polygons, boxes & dots align 1:1 with the photo
                     it["polygon"] = d["polygon"]
+                    if d.get("bbox"):
+                        it["bbox"] = d["bbox"]
+                    if d.get("point"):
+                        it["point"] = d["point"]
+                else:
+                    if not it.get("bbox") and d.get("bbox"):
+                        it["bbox"] = d["bbox"]
+                    if not it.get("point") and d.get("point"):
+                        it["point"] = d["point"]
             _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
-        # Remove duplicate item entries (keeps highest-order distinct item cleanly)
+        # Remove duplicate non-polygon LLM text entries, but keep EVERY distinct spatial polygon instance!
         seen_names: set[str] = set()
         deduped_items: list[ClassifiedItem] = []
         for it in items:
+            if it.polygon and len(it.polygon) >= 3:
+                deduped_items.append(it)
+                continue
             key = it.item_name.strip().lower()
             if key and key not in seen_names:
                 seen_names.add(key)

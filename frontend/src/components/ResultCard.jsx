@@ -339,15 +339,50 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
             <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-xl border border-emerald-950/10 bg-white shadow-md">
               <img
                 src={previewUrl}
-                alt="Uploaded waste photo with category dots"
-                className="block max-h-[420px] w-auto max-w-full object-contain"
+                alt="Uploaded waste photo with category masks and dots"
+                className="block max-h-[460px] w-auto max-w-full object-contain"
               />
+
+              {/* Ultralytics-style translucent pixel-exact polygon segmentation mask overlay (when Roboflow returns polygons!) */}
+              {items.some((it) => Array.isArray(it.polygon) && it.polygon.length >= 3) && (
+                <svg
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  {items.map((item, idx) => {
+                    if (!Array.isArray(item.polygon) || item.polygon.length < 3) return null;
+                    const gk = resolveGroupKey(item);
+                    const gm = GROUP_META[gk] || GROUP_META.other;
+                    const active = selectedIdx === idx;
+                    const dimmed = selectedIdx !== null && !active;
+                    const pts = item.polygon.map(([px, py]) => `${px},${py}`).join(" ");
+                    return (
+                      <polygon
+                        key={`poly-${idx}`}
+                        points={pts}
+                        fill={gm.color}
+                        fillOpacity={dimmed ? 0.12 : active ? 0.5 : 0.34}
+                        stroke={active ? "#ffffff" : gm.color}
+                        strokeWidth={active ? 0.9 : 0.55}
+                        strokeLinejoin="round"
+                        onClick={() => handleCardClick(idx)}
+                        onMouseEnter={() => onSelect(idx)}
+                        onMouseLeave={() => onSelect(null)}
+                        className="pointer-events-auto cursor-pointer transition-all duration-200"
+                      />
+                    );
+                  })}
+                </svg>
+              )}
+
               {items.map((item, idx) => {
                 const gk = resolveGroupKey(item);
                 const gm = GROUP_META[gk] || GROUP_META.other;
                 const st = getCategoryStyle(item.category);
                 const active = selectedIdx === idx;
                 const dimmed = selectedIdx !== null && !active;
+                const hasPoly = Array.isArray(item.polygon) && item.polygon.length >= 3;
 
                 let cx = null;
                 let cy = null;
@@ -373,11 +408,16 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                       backgroundColor: gm.color,
                       opacity: dimmed ? 0.35 : 1,
                     }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-125 focus:outline-none ${
-                      active ? "z-30 scale-125 ring-4 ring-white" : "z-20"
-                    }`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-110 focus:outline-none ${
+                      hasPoly ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]" : "h-7 w-7 rounded-full text-xs"
+                    } ${active ? "z-30 scale-115 ring-4 ring-white" : "z-20"}`}
                   >
-                    {idx + 1}
+                    <span>{idx + 1}</span>
+                    {hasPoly && (
+                      <span className="max-w-[78px] truncate font-bold leading-none">
+                        {item.item_name}
+                      </span>
+                    )}
                   </button>
                 );
               })}
