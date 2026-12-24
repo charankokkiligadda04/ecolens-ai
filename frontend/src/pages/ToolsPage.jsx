@@ -53,7 +53,7 @@ export function ToolsPage({ initialSub = "guides" }) {
             <button
               key={item.id}
               onClick={() => setSub(item.id)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
                 active
                   ? "bg-emerald-800 text-white shadow-md shadow-emerald-900/15"
                   : "border border-emerald-950/10 bg-white/85 text-slate-600 hover:border-emerald-300 hover:text-emerald-900"

@@ -249,21 +249,21 @@ export function InsightsPage({ onAskChat }) {
       <div className="eco-card p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-base font-bold text-slate-900">{t.historyTitle}</h3>
-          <div className="flex flex-wrap gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <div className="relative flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && loadData()}
                 placeholder={t.searchItems}
-                className="eco-input w-44 py-1.5 pl-8 text-xs"
+                className="eco-input w-full py-1.5 pl-8 text-xs sm:w-44"
               />
             </div>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="eco-input w-auto py-1.5 text-xs"
+              className="eco-input w-full py-1.5 text-xs sm:w-auto"
             >
               <option value="">{t.allCategories}</option>
               {Object.entries(CATEGORY_STYLES).map(([k, v]) => (

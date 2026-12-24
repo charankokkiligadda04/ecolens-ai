@@ -25,9 +25,10 @@ export function Navbar({ activeTab, onChangeTab }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 rounded-full border border-white/90 bg-white/80 px-3 shadow-[0_12px_32px_-14px_rgba(6,78,59,0.2)] backdrop-blur-2xl ring-1 ring-emerald-950/[0.06] sm:px-5">
-          {/* Brand + Live AI indicator */}
+      <header className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
+        <div className="mx-auto max-w-6xl rounded-3xl border border-white/90 bg-white/90 px-3 shadow-[0_12px_32px_-14px_rgba(6,78,59,0.2)] backdrop-blur-2xl ring-1 ring-emerald-950/[0.06] md:rounded-full sm:px-5">
+          <div className="flex h-14 items-center justify-between gap-2 md:h-16">
+            {/* Brand + Live AI indicator */}
           <button
             onClick={() => onChangeTab("scan")}
             className="group flex shrink-0 items-center gap-2 text-left"
@@ -79,13 +80,13 @@ export function Navbar({ activeTab, onChangeTab }) {
 
           {/* Right Controls: Language + Login/Account */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex items-center gap-1 rounded-full border border-emerald-950/10 bg-white/95 px-2 py-1.5 shadow-sm transition hover:border-emerald-300">
-              <Globe className="h-3.5 w-3.5 text-emerald-600" />
+            <div className="flex min-w-0 items-center gap-1 rounded-full border border-emerald-950/10 bg-white/95 px-2 py-1.5 shadow-sm transition hover:border-emerald-300">
+              <Globe className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
               <select
                 aria-label="Select language"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="cursor-pointer bg-transparent pr-0.5 text-xs font-bold text-slate-700 outline-none"
+                className="max-w-[96px] cursor-pointer truncate bg-transparent pr-0.5 text-xs font-bold text-slate-700 outline-none sm:max-w-none"
               >
                 {LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
@@ -122,33 +123,34 @@ export function Navbar({ activeTab, onChangeTab }) {
               </button>
             )}
           </div>
+          </div>
+
+          {/* Mobile 4-tab pill bar — always visible inside sticky header */}
+          <nav
+            aria-label="Mobile navigation"
+            className="grid grid-cols-4 gap-1 border-t border-emerald-950/[0.06] py-2 md:hidden"
+          >
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => onChangeTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-[11px] font-bold transition ${
+                    active
+                      ? "bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate max-w-full">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       </header>
-
-      {/* Floating Mobile Bottom Nav */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed bottom-3 left-3 right-3 z-40 flex items-center justify-around rounded-3xl border border-white/80 bg-white/88 px-2 py-2 shadow-glass backdrop-blur-2xl ring-1 ring-emerald-950/[0.08] md:hidden"
-      >
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onChangeTab(tab.id)}
-              className={`flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 text-[11px] font-bold transition ${
-                active
-                  ? "bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm"
-                  : "text-slate-500"
-              }`}
-            >
-              <Icon className="h-[18px] w-[18px]" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
     </>
   );
 }

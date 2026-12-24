@@ -293,7 +293,7 @@ export function ChatDrawer({ open, onToggle, linkedItem, onClearLinked }) {
         <button
           onClick={onToggle}
           aria-label="Open EcoLens Voice Chat"
-          className="group fixed bottom-24 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 px-4 py-3.5 text-sm font-bold text-white shadow-[0_14px_34px_-8px_rgba(6,78,59,0.55)] ring-2 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-8px_rgba(16,185,129,0.6)] md:bottom-6 md:right-6"
+          className="group fixed bottom-5 right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-800 px-4 py-3.5 text-sm font-bold text-white shadow-[0_14px_34px_-8px_rgba(6,78,59,0.55)] ring-2 ring-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-8px_rgba(16,185,129,0.6)] md:bottom-6 md:right-6"
         >
           <MessageCircle className="h-5 w-5 transition-transform group-hover:scale-110" />
           <span className="hidden sm:inline">{t.chatBtnLabel}</span>

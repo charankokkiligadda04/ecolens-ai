@@ -37,7 +37,7 @@ function AppShell() {
 
       <Navbar activeTab={activeTab} onChangeTab={setActiveTab} />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-8 sm:px-6 md:pb-16">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-16 md:pt-8">
         {activeTab === "scan" && (
           <ScanPage
             lastResult={lastResult}

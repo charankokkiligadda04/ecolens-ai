@@ -173,7 +173,7 @@ function PosterStudio({ language, t }) {
           <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">
             {t.colorTheme}
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {Object.keys(POSTER_THEMES).map((th) => (
               <button
                 key={th}
@@ -216,7 +216,7 @@ function PosterStudio({ language, t }) {
       <div className="lg:col-span-7">
         <div
           ref={posterRef}
-          className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${gradient} p-7 text-white shadow-2xl sm:p-9`}
+          className={`relative overflow-hidden rounded-[2rem] bg-gradient-to-br ${gradient} p-5 text-white shadow-2xl sm:p-8`}
         >
           {/* Decorative soft rings */}
           <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full border-[28px] border-white/10" />
@@ -229,7 +229,7 @@ function PosterStudio({ language, t }) {
             <span className="text-xs font-semibold opacity-80">EcoLens AI</span>
           </div>
 
-          <h2 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+          <h2 className="mt-5 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
             {poster.headline}
           </h2>
           <p className="mt-2 max-w-xl text-sm text-white/90 sm:text-base">{poster.subtitle}</p>

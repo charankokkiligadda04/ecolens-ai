@@ -176,7 +176,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
           <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
           {t.heroBadge}
         </span>
-        <h1 className="eco-gradient-text mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl sm:leading-[1.13]">
+        <h1 className="eco-gradient-text mt-5 text-[1.8rem] font-extrabold leading-[1.18] tracking-tight sm:text-4xl lg:text-5xl lg:leading-[1.13]">
           {t.heroTitle}
         </h1>
         <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -377,15 +377,17 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
 
       {/* Rich 5-Bin Bento Strip + Animated Awareness Story Cards */}
       <section className="mx-auto max-w-5xl space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {Object.entries(CATEGORY_STYLES).map(([key, st]) => {
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 sm:gap-3">
+          {Object.entries(CATEGORY_STYLES).map(([key, st], idx) => {
             const Icon = BIN_ICONS[key] || Trash2;
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => openBinCard(key)}
-                className={`group relative overflow-hidden rounded-3xl border ${st.border} bg-white/90 p-3.5 text-center shadow-[0_8px_24px_-12px_rgba(6,78,59,0.14)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-[0_18px_36px_-14px_rgba(6,78,59,0.2)] focus:outline-none focus:ring-2 focus:ring-emerald-400/50`}
+                className={`group relative overflow-hidden rounded-3xl border ${st.border} bg-white/90 p-3 text-center shadow-[0_8px_24px_-12px_rgba(6,78,59,0.14)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-[0_18px_36px_-14px_rgba(6,78,59,0.2)] focus:outline-none focus:ring-2 focus:ring-emerald-400/50 sm:p-3.5 ${
+                  idx === 4 ? "col-span-2 sm:col-span-1" : ""
+                }`}
               >
                 <span
                   className="pointer-events-none absolute inset-x-0 top-0 h-1 opacity-75 transition-opacity group-hover:opacity-100"
