@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -293,75 +294,131 @@ Rules:
 class WasteService:
     """Handles dynamic Vision + RAG + GenAI workflows for all core features."""
 
+    last_roboflow_status: str = "not_run"
+
+    def _roboflow_model_candidates(self) -> list[str]:
+        raw = settings.roboflow_model_id.strip("/")
+        cands: list[str] = []
+        if raw:
+            cands.append(raw)
+            parts = raw.split("/")
+            if len(parts) == 3:
+                # Serverless REST API expects 2 segments: {project_slug}/{version}
+                cands.append(f"{parts[0]}-{parts[1]}/{parts[2]}")
+                cands.append(f"{parts[1]}/{parts[2]}")
+        for fb in ("taco-trash-annotations-in-context/16", "zotbins-taco-segmentation/1"):
+            cands.append(fb)
+        # Preserve order while deduplicating
+        seen: set[str] = set()
+        unique: list[str] = []
+        for c in cands:
+            if c and c not in seen:
+                seen.add(c)
+                unique.append(c)
+        return unique
+
     def _detect_with_roboflow(self, image_bytes: bytes) -> list[dict[str, Any]]:
         """Optional free Roboflow Serverless instance segmentation (exact pixel polygons, 0 Render RAM)."""
         if not settings.roboflow_configured:
+            self.last_roboflow_status = "not_configured"
             return []
-        try:
-            model_id = settings.roboflow_model_id.strip("/")
-            api_key = urllib.parse.quote(settings.roboflow_api_key, safe="")
-            url = (
-                f"https://serverless.roboflow.com/{model_id}"
-                f"?api_key={api_key}&confidence=25&overlap=45"
-            )
-            b64_data = base64.b64encode(image_bytes)
-            req = urllib.request.Request(
-                url,
-                data=b64_data,
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
 
-            img_meta = payload.get("image") or {}
-            iw = float(img_meta.get("width") or 0)
-            ih = float(img_meta.get("height") or 0)
-            preds = payload.get("predictions") or []
-            if not iw or not ih or not preds:
-                return []
+        api_key = settings.roboflow_api_key.strip()
+        b64_str = base64.b64encode(image_bytes).decode("ascii")
+        json_body = json.dumps({"image": {"type": "base64", "value": b64_str}}).encode("utf-8")
+        last_err = "no_predictions"
 
-            results: list[dict[str, Any]] = []
-            for p in preds:
-                cx = float(p.get("x", 0))
-                cy = float(p.get("y", 0))
-                pw = float(p.get("width", 0))
-                ph = float(p.get("height", 0))
-                if pw < 8 or ph < 8:
-                    continue
-                x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
-                y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
-                x2 = max(0.0, min(100.0, (cx + pw / 2) / iw * 100))
-                y2 = max(0.0, min(100.0, (cy + ph / 2) / ih * 100))
-                pt = [round(max(2.0, min(98.0, cx / iw * 100)), 1), round(max(2.0, min(98.0, cy / ih * 100)), 1)]
-
-                raw_pts = p.get("points") or []
-                poly: list[list[float]] | None = None
-                if isinstance(raw_pts, list) and len(raw_pts) >= 3:
-                    poly = [
-                        [round(max(0.0, min(100.0, float(qp["x"]) / iw * 100)), 1), round(max(0.0, min(100.0, float(qp["y"]) / ih * 100)), 1)]
-                        for qp in raw_pts
-                        if isinstance(qp, dict) and "x" in qp and "y" in qp
-                    ]
-                    if len(poly) < 3:
-                        poly = None
-
-                results.append(
-                    {
-                        "item_name": str(p.get("class") or "waste item").replace("_", " "),
-                        "material": "detected",
-                        "condition": "visible in photo",
-                        "bbox": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
-                        "point": pt,
-                        "polygon": poly,
-                        "confidence": round(float(p.get("confidence", 0.7)), 2),
-                    }
+        for model_id in self._roboflow_model_candidates():
+            try:
+                url = (
+                    f"https://serverless.roboflow.com/{model_id}"
+                    "?confidence=0.22&overlap=0.45&format=json"
                 )
-            results.sort(key=lambda d: d["confidence"], reverse=True)
-            return results[:10]
-        except Exception as exc:
-            logger.warning("Roboflow segmentation skipped (falling back to Groq Vision): %s", exc)
-            return []
+                req = urllib.request.Request(
+                    url,
+                    data=json_body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {api_key}",
+                        "Accept": "application/json",
+                    },
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=14) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+
+                img_meta = payload.get("image") or {}
+                iw = float(img_meta.get("width") or 0)
+                ih = float(img_meta.get("height") or 0)
+                preds = payload.get("predictions") or []
+                if not iw or not ih or not preds:
+                    last_err = f"empty:{model_id}"
+                    continue
+
+                results: list[dict[str, Any]] = []
+                for p in preds:
+                    cx = float(p.get("x", 0))
+                    cy = float(p.get("y", 0))
+                    pw = float(p.get("width", 0))
+                    ph = float(p.get("height", 0))
+                    if pw < 8 or ph < 8:
+                        continue
+                    x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
+                    y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
+                    x2 = max(0.0, min(100.0, (cx + pw / 2) / iw * 100))
+                    y2 = max(0.0, min(100.0, (cy + ph / 2) / ih * 100))
+                    pt = [
+                        round(max(2.0, min(98.0, cx / iw * 100)), 1),
+                        round(max(2.0, min(98.0, cy / ih * 100)), 1),
+                    ]
+
+                    raw_pts = p.get("points") or []
+                    poly: list[list[float]] | None = None
+                    if isinstance(raw_pts, list) and len(raw_pts) >= 3:
+                        poly = [
+                            [
+                                round(max(0.0, min(100.0, float(qp["x"]) / iw * 100)), 1),
+                                round(max(0.0, min(100.0, float(qp["y"]) / ih * 100)), 1),
+                            ]
+                            for qp in raw_pts
+                            if isinstance(qp, dict) and "x" in qp and "y" in qp
+                        ]
+                        if len(poly) < 3:
+                            poly = None
+
+                    results.append(
+                        {
+                            "item_name": str(p.get("class") or "waste item").replace("_", " "),
+                            "material": "detected",
+                            "condition": "visible in photo",
+                            "bbox": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
+                            "point": pt,
+                            "polygon": poly,
+                            "confidence": round(float(p.get("confidence", 0.7)), 2),
+                        }
+                    )
+                if results:
+                    results.sort(key=lambda d: d["confidence"], reverse=True)
+                    top = results[:12]
+                    poly_cnt = sum(1 for r in top if r.get("polygon"))
+                    self.last_roboflow_status = f"ok:{model_id}:items={len(top)}:poly={poly_cnt}"
+                    logger.info("Roboflow segmentation succeeded: %s", self.last_roboflow_status)
+                    return top
+                last_err = f"filtered_empty:{model_id}"
+            except urllib.error.HTTPError as exc:
+                body_snip = ""
+                try:
+                    body_snip = exc.read().decode("utf-8", errors="ignore")[:180]
+                except Exception:
+                    pass
+                last_err = f"http_{exc.code}:{model_id}"
+                logger.warning("Roboflow %s failed (%s): %s", model_id, exc.code, body_snip)
+            except Exception as exc:
+                last_err = f"err:{model_id}:{type(exc).__name__}"
+                logger.warning("Roboflow %s error: %s", model_id, exc)
+
+        self.last_roboflow_status = f"fallback:{last_err}"
+        return []
 
     def classify_image(
         self,

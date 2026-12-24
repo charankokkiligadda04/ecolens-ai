@@ -117,10 +117,14 @@ async def handle_llm_error(_: Request, exc: LLMCallError) -> JSONResponse:
 
 @app.get("/health", tags=["System"])
 async def health() -> dict:
+    from app.services.waste_service import waste_service
+
     return {
         "status": "ok",
         "app": settings.app_name,
         "groq_configured": settings.groq_configured,
+        "roboflow_configured": settings.roboflow_configured,
+        "roboflow_status": waste_service.last_roboflow_status,
         "db_mode": db.mode,
         "rag_mode": rag_service.active_mode,
         "rag_chunks": rag_service.chunk_count,
@@ -130,6 +134,7 @@ async def health() -> dict:
             "vision": settings.groq_vision_model,
             "whisper": settings.groq_whisper_model,
             "embedding": settings.embedding_model,
+            "segmentation": settings.roboflow_model_id if settings.roboflow_configured else None,
         },
         "supported_languages": SUPPORTED_LANGUAGES,
     }

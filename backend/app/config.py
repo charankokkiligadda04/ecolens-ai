@@ -123,7 +123,9 @@ class Settings:
 
     # Optional Free Roboflow Serverless Waste Segmentation (real polygon cutouts, zero Render RAM!)
     roboflow_api_key: str = os.getenv("ROBOFLOW_API_KEY", "").strip()
-    roboflow_model_id: str = os.getenv("ROBOFLOW_MODEL_ID", "zotbins/taco-segmentation/1").strip()
+    roboflow_model_id: str = os.getenv(
+        "ROBOFLOW_MODEL_ID", "taco-trash-annotations-in-context/16"
+    ).strip()
 
     # MongoDB Atlas
     mongodb_uri: str = os.getenv("MONGODB_URI", "").strip()
