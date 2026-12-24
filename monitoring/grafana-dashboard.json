@@ -20,7 +20,7 @@
       "type": "timeseries",
       "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
       "targets": [
-        { "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) or vector(0)", "legendFormat": "5xx/s" }
+        { "expr": "sum(rate(http_requests_total{status=~\"5..|5xx\"}[5m])) or vector(0)", "legendFormat": "5xx/s" }
       ]
     },
     {

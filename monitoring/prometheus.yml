@@ -1,18 +1,19 @@
 # Prometheus configuration (PPT Slide 37)
-# Replace targets with your deployed Render backend hostname before running:
+# Scrapes the live deployed EcoLens AI backend on Render:
 #   .\prometheus.exe --config.file=prometheus.yml
 
 global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: ecolens-backend-local
-    scheme: http
+  - job_name: ecolens-backend-render
+    scheme: https
+    metrics_path: /metrics
     static_configs:
-      - targets: ["localhost:8000"]
+      - targets: ["ecolens-ai-vq66.onrender.com"]
 
-  # Uncomment and update once deployed to Render:
-  # - job_name: ecolens-backend-render
-  #   scheme: https
+  # Uncomment below if also monitoring a local dev backend:
+  # - job_name: ecolens-backend-local
+  #   scheme: http
   #   static_configs:
-  #     - targets: ["your-app.onrender.com"]
+  #     - targets: ["localhost:8000"]
