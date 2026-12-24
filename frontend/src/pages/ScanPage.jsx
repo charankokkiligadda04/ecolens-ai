@@ -372,7 +372,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
           error={error}
           onRetry={selectedFile ? runImageClassify : () => runTextClassify()}
         />
-        <ResultCard result={lastResult} onAskChat={onAskChat} />
+        <ResultCard result={lastResult} previewUrl={previewUrl} onAskChat={onAskChat} />
       </div>
 
       {/* Rich 5-Bin Bento Strip + Animated Awareness Story Cards */}

@@ -97,6 +97,17 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
     except (TypeError, ValueError):
         conf = 0.75
 
+    # Optional normalized bounding box [x1, y1, x2, y2] in 0..100 percentages
+    bbox: list[float] | None = None
+    raw_bbox = raw.get("bbox")
+    if isinstance(raw_bbox, (list, tuple)) and len(raw_bbox) == 4:
+        try:
+            vals = [max(0.0, min(100.0, float(v))) for v in raw_bbox]
+            if vals[2] > vals[0] + 2 and vals[3] > vals[1] + 2:
+                bbox = [round(v, 1) for v in vals]
+        except (TypeError, ValueError):
+            bbox = None
+
     return ClassifiedItem(
         item_name=str(raw.get("item_name") or "Unknown item"),
         material=str(raw.get("material") or "mixed"),
@@ -113,6 +124,7 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         waste_reduction_tip=raw.get("waste_reduction_tip"),
         is_ewaste=is_ewaste,
         safety_warning=str(safety) if safety else None,
+        bbox=bbox,
     )
 
 
@@ -134,7 +146,8 @@ def _classification_schema_instructions(lang: str) -> str:
       "recycling_reuse_tips": ["practical tip 1", "practical tip 2"],
       "waste_reduction_tip": "one practical way to generate less of this waste",
       "is_ewaste": false,
-      "safety_warning": "required warning for e-waste, batteries, sharp glass, or hazardous items; else null"
+      "safety_warning": "required warning for e-waste, batteries, sharp glass, or hazardous items; else null",
+      "bbox": [10, 20, 45, 60]
     }}
   ]
 }}
@@ -179,26 +192,28 @@ class WasteService:
             "(2) explains that it is not a waste/recycling item, and "
             "(3) politely asks the user to upload a waste-related image (such as plastic bottles, food scraps, cardboard, batteries, or e-waste).\n"
             "- If the image IS waste-related, set `is_waste_related`: true, `needs_retake`: false, "
-            "`retake_message`: null, and list the MOST prominent waste/household items visible "
-            "(even unusual/unseen items), ORDERED from largest/most dominant in the photo to smallest. "
-            "If the photo shows a large mixed pile of similar items (e.g., many vegetables, fruits, and bread), "
-            "group them accurately (e.g., 'Mixed vegetables (peppers, eggplants, cabbage, tomatoes, spring onions)', "
-            "'Fruits', 'Bread and bakery scraps') rather than letting one minor item dominate.\n"
+            "`retake_message`: null, and list ALL DISTINCT visible waste items SEPARATELY (up to 10 items, "
+            "even in a mixed pile — e.g., list 'Plastic bottles', 'Plastic bags/covers', 'Snack/chips wrappers', "
+            "'Plastic cups/containers', 'Aluminum cans', 'Banana peel / fruit scraps', 'Glass bottles', "
+            "'Paper / tissues', 'AA battery' separately rather than lumping everything into one vague 'mixed waste' entry!). "
+            "Order them from largest/most dominant in the photo to smallest.\n"
+            "For EACH item, estimate an approximate normalized bounding box `bbox: [x1, y1, x2, y2]` "
+            "as integers from 0 to 100 (percentage of image width/height: left, top, right, bottom) pointing to where that item sits in the photo.\n"
             "Record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted).\n"
             'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
             '"needs_retake": bool, "retake_message": str|null, '
-            '"detected": [{"item_name": str, "material": str, "condition": str}]}'
+            '"detected": [{"item_name": str, "material": str, "condition": str, "bbox": [int, int, int, int]}]}'
         )
         raw_detect = llm_service.analyze_image(
             image_bytes,
             mime_type,
             detect_prompt,
             system_prompt=(
-                "You are an expert computer-vision waste identification system. "
-                "Analyze only what is actually visible in the pixels. Never fabricate waste items "
-                "if the image is unrelated, blurry, or non-waste."
+                "You are an expert computer-vision waste identification & localization system. "
+                "Analyze only what is actually visible in the pixels. Separate distinct item types "
+                "in mixed piles accurately and never fabricate waste items if the image is unrelated, blurry, or non-waste."
             ),
-            max_tokens=700,
+            max_tokens=1100,
             trace_name="vision-detect-items",
         )
         detect_json = extract_json(raw_detect)
@@ -260,7 +275,7 @@ class WasteService:
                 created_at=utcnow(),
             )
 
-        detected_list = detect_json.get("detected", [])[:5]
+        detected_list = detect_json.get("detected", [])[:10]
         rag_query = " ".join(
             f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
             for d in detected_list
@@ -269,8 +284,9 @@ class WasteService:
 
         # Pass 2: RAG-grounded 5-category classification & multilingual disposal guidance
         classify_prompt = (
-            f"Detected items from user's uploaded photo:\n{detected_list}\n\n"
+            f"Detected items from user's uploaded photo (preserve EVERY distinct item as its own entry in `items`, preserving its `bbox` if provided):\n{detected_list}\n\n"
             f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
+            f"Keep each item's explanation concise (1-2 sentences), disposal_steps short (2-3 steps), and recycling_reuse_tips practical (1-2 tips) so ALL detected items fit cleanly in JSON. "
             f"If an item is brand new/not directly mentioned in the rules above, apply the closest "
             f"category, contamination, and safety principles faithfully. Write output prose in {lang_label}.\n\n"
             f"{_classification_schema_instructions(lang)}"
@@ -284,10 +300,16 @@ class WasteService:
                 {"role": "user", "content": classify_prompt},
             ],
             json_mode=True,
+            max_tokens=2600,
             trace_name="rag-classify-image",
         )
         cls_json = extract_json(raw_cls)
-        items = [_build_classified_item(it, lang) for it in (cls_json.get("items") or [])]
+        raw_items = cls_json.get("items") or []
+        # Backfill bbox from Pass 1 if Pass 2 omitted it
+        for idx, it in enumerate(raw_items):
+            if not it.get("bbox") and idx < len(detected_list) and detected_list[idx].get("bbox"):
+                it["bbox"] = detected_list[idx]["bbox"]
+        items = [_build_classified_item(it, lang) for it in raw_items]
 
         return self._persist_and_respond(
             input_type="image",

@@ -160,6 +160,11 @@ class LLMService:
         msg = str(exc)
         if status == 429 or "rate_limit" in msg.lower() or "429" in msg:
             LLM_ERRORS_TOTAL.labels(status="429").inc()
+            retry_match = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?[hms](?:[0-9]+(?:\.[0-9]+)?[hms])*)", msg, re.IGNORECASE)
+            if retry_match:
+                return LLMRateLimitError(
+                    f"Daily AI quota reached across free models. Next limit resets in {retry_match.group(1)} — please continue then."
+                )
             return LLMRateLimitError(
                 "Groq free-tier rate limit reached. Please wait a few seconds and try again."
             )

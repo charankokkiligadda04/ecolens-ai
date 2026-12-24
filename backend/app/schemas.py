@@ -38,6 +38,7 @@ class ClassifiedItem(BaseModel):
     waste_reduction_tip: str | None = None
     is_ewaste: bool = False
     safety_warning: str | None = None
+    bbox: list[float] | None = None
 
 
 class ClassificationResponse(BaseModel):

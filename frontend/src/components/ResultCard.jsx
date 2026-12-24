@@ -1,10 +1,14 @@
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  MapPin,
   MessageCircle,
+  Recycle,
   Sparkles,
   Sprout,
+  Trash2,
 } from "lucide-react";
 import { CategoryBadge } from "./CategoryBadge";
 import { MaterialIcon } from "./MaterialIcons";
@@ -69,8 +73,261 @@ function localizeSourceLabel(src, t) {
   return src?.section || t.subGuides;
 }
 
-export function ResultCard({ result, onAskChat }) {
+function CroppedItemThumb({ src, bbox, material, category, color }) {
+  const [thumbUrl, setThumbUrl] = useState(null);
+
+  useEffect(() => {
+    setThumbUrl(null);
+    if (!src || !Array.isArray(bbox) || bbox.length !== 4) return;
+    const [x1, y1, x2, y2] = bbox;
+    if (x2 <= x1 + 2 || y2 <= y1 + 2) return;
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return;
+        // Slight padding so cropped item looks natural and framed
+        const padX = Math.max(2, (x2 - x1) * 0.08);
+        const padY = Math.max(2, (y2 - y1) * 0.08);
+        const sx = Math.max(0, ((x1 - padX) / 100) * iw);
+        const sy = Math.max(0, ((y1 - padY) / 100) * ih);
+        const sw = Math.min(iw - sx, ((x2 - x1 + padX * 2) / 100) * iw);
+        const sh = Math.min(ih - sy, ((y2 - y1 + padY * 2) / 100) * ih);
+        if (sw < 16 || sh < 16) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 120;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Aspect-fit crop nicely centered
+        const scale = Math.min(canvas.width / sw, canvas.height / sh);
+        const dw = sw * scale;
+        const dh = sh * scale;
+        ctx.drawImage(img, sx, sy, sw, sh, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+        setThumbUrl(canvas.toDataURL("image/jpeg", 0.85));
+      } catch {
+        setThumbUrl(null);
+      }
+    };
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src, bbox]);
+
+  if (thumbUrl) {
+    return (
+      <div
+        className="relative h-20 w-full overflow-hidden rounded-xl border bg-slate-50"
+        style={{ borderColor: `${color}35` }}
+      >
+        <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex h-20 w-full items-center justify-center rounded-xl border bg-gradient-to-br from-slate-50 to-white"
+      style={{ borderColor: `${color}30` }}
+    >
+      <MaterialIcon material={resolveMaterialKey(material, category)} className="h-14 w-14 drop-shadow-sm" />
+    </div>
+  );
+}
+
+function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
+  // Summarize counts per category
+  const counts = items.reduce((acc, it) => {
+    acc[it.category] = (acc[it.category] || 0) + 1;
+    return acc;
+  }, {});
+
+  const handleCardClick = (idx) => {
+    onSelect(idx);
+    const el = document.getElementById(`eco-item-${idx}`);
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
+  return (
+    <section className="eco-card animate-fade-up overflow-hidden border border-emerald-200/70">
+      {/* Header */}
+      <div className="border-b border-emerald-950/[0.06] bg-gradient-to-r from-emerald-50/80 via-white to-sky-50/60 px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-sm">
+              <MapPin className="h-4.5 w-4.5 h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <h3 className="text-base font-extrabold tracking-tight text-emerald-950 sm:text-lg">
+                {t.visualMapTitle} ({items.length})
+              </h3>
+              <p className="text-[11px] text-slate-600 sm:text-xs">{t.visualMapSub}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(counts).map(([cat, count]) => {
+              const st = getCategoryStyle(cat);
+              return (
+                <span
+                  key={cat}
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-bold shadow-sm"
+                  style={{ borderColor: `${st.color}55`, color: st.color }}
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: st.color }} />
+                  {count} {t[`cat_${cat}`] || st.label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Left Photo Map + Right Color-Coded Item Breakdown Grid */}
+      <div className={`grid gap-4 p-4 sm:p-5 ${previewUrl ? "lg:grid-cols-12" : ""}`}>
+        {previewUrl && (
+          <div className="lg:col-span-5">
+            <div className="relative mx-auto overflow-hidden rounded-2xl border border-emerald-950/10 bg-slate-100 shadow-inner">
+              <img
+                src={previewUrl}
+                alt="Analyzed waste map"
+                className="block w-full max-h-[380px] object-contain"
+              />
+              {/* Interactive bounding-box highlights & numbered pins */}
+              {items.map((item, idx) => {
+                const st = getCategoryStyle(item.category);
+                const active = selectedIdx === idx;
+                const dimmed = selectedIdx !== null && !active;
+                const hasBbox =
+                  Array.isArray(item.bbox) &&
+                  item.bbox.length === 4 &&
+                  item.bbox[2] > item.bbox[0] &&
+                  item.bbox[3] > item.bbox[1];
+                if (!hasBbox) return null;
+                const [x1, y1, x2, y2] = item.bbox;
+                return (
+                  <button
+                    key={`box-${idx}`}
+                    type="button"
+                    onClick={() => handleCardClick(idx)}
+                    title={`${idx + 1}. ${item.item_name}`}
+                    style={{
+                      left: `${x1}%`,
+                      top: `${y1}%`,
+                      width: `${Math.max(8, x2 - x1)}%`,
+                      height: `${Math.max(8, y2 - y1)}%`,
+                      borderColor: st.color,
+                      backgroundColor: active ? `${st.color}30` : `${st.color}12`,
+                      opacity: dimmed ? 0.35 : 1,
+                    }}
+                    className={`absolute rounded-xl border-2 transition-all duration-200 focus:outline-none ${
+                      active ? "z-20 ring-2 ring-white shadow-lg" : "z-10 hover:z-20"
+                    }`}
+                  >
+                    <span
+                      style={{ backgroundColor: st.color }}
+                      className="absolute -left-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white shadow ring-2 ring-white"
+                    >
+                      {idx + 1}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-center text-[10px] font-medium text-slate-500">
+              {t.clickToHighlight}
+            </p>
+          </div>
+        )}
+
+        <div className={previewUrl ? "lg:col-span-7" : ""}>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {items.map((item, idx) => {
+              const st = getCategoryStyle(item.category);
+              const active = selectedIdx === idx;
+              return (
+                <button
+                  key={`tile-${idx}`}
+                  type="button"
+                  onClick={() => handleCardClick(idx)}
+                  onMouseEnter={() => onSelect(idx)}
+                  onMouseLeave={() => onSelect(null)}
+                  className={`group overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus:outline-none ${
+                    active ? "ring-2 shadow-md" : "border-slate-200/80"
+                  }`}
+                  style={active ? { borderColor: st.color, boxShadow: `0 0 0 2px ${st.color}33` } : undefined}
+                >
+                  {/* Solid colored category header strip */}
+                  <div
+                    className="flex items-center justify-between gap-2 px-3 py-1.5 text-white"
+                    style={{ backgroundColor: st.color }}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-extrabold">
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/25 text-[10px]">
+                        {idx + 1}
+                      </span>
+                      <span className="truncate">{item.item_name}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide">
+                      {t[`cat_${item.category}`] || st.label}
+                    </span>
+                  </div>
+
+                  {/* Cropped item image + description + disposal & recycle summary */}
+                  <div className="space-y-2 p-2.5 text-[11px] leading-snug text-slate-700">
+                    <CroppedItemThumb
+                      src={previewUrl}
+                      bbox={item.bbox}
+                      material={item.material}
+                      category={item.category}
+                      color={st.color}
+                    />
+                    {item.explanation && (
+                      <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-600">
+                        {item.explanation}
+                      </p>
+                    )}
+                    <div className="space-y-1 border-t border-slate-100 pt-1.5">
+                      <div className="flex items-start gap-1.5">
+                        <Trash2 className="mt-0.5 h-3 w-3 shrink-0" style={{ color: st.color }} />
+                        <p className="line-clamp-2">
+                          <strong className="text-slate-900">{t.disposeShort}:</strong>{" "}
+                          {item.disposal_steps?.[0] || item.bin_label}
+                        </p>
+                      </div>
+                      <div className="flex items-start gap-1.5">
+                        <Recycle className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
+                        <p className="line-clamp-2">
+                          <strong className="text-slate-900">{t.recycleShort}:</strong>{" "}
+                          {item.recycling_reuse_tips?.[0] || item.waste_reduction_tip}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ResultCard({ result, previewUrl, onAskChat }) {
   const { t } = useLanguage();
+  const [selectedIdx, setSelectedIdx] = useState(null);
   if (!result) return null;
 
   if (result.needs_retake) {
@@ -89,13 +346,27 @@ export function ResultCard({ result, onAskChat }) {
 
   return (
     <div className="space-y-5">
+      {result.input_type === "image" && result.items.length >= 1 && (
+        <VisualWasteMap
+          items={result.items}
+          previewUrl={previewUrl}
+          selectedIdx={selectedIdx}
+          onSelect={setSelectedIdx}
+          t={t}
+        />
+      )}
+
       {result.items.map((item, idx) => {
         const style = getCategoryStyle(item.category);
+        const isSelected = selectedIdx === idx;
         return (
           <article
+            id={`eco-item-${idx}`}
             key={`${item.item_name}-${idx}`}
             style={{ animationDelay: `${idx * 70}ms` }}
-            className={`eco-card animate-fade-up overflow-hidden ring-1 ${style.ring}`}
+            className={`eco-card animate-fade-up overflow-hidden ring-1 transition-all ${
+              isSelected ? "ring-2 ring-emerald-500 shadow-lg" : style.ring
+            }`}
           >
             {/* Soft colored hero header band */}
             <div
