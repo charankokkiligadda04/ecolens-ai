@@ -1,0 +1,30 @@
+# Environment & secrets (NEVER commit!)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# FAISS & generated caches
+backend/data/*.bin
+backend/data/chunks.json
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

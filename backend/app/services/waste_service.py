@@ -1,0 +1,623 @@
+"""Core orchestration service covering classification, e-waste safety, tools, posters & quizzes."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from app.config import (
+    CATEGORY_META,
+    language_name,
+    localized_bin_label,
+    normalize_language,
+    settings,
+)
+from app.db import db, utcnow
+from app.schemas import ClassificationResponse, ClassifiedItem, RAGSource, WasteCategory
+from app.services.llm_service import extract_json, llm_service
+from app.services.rag_service import rag_service
+
+logger = logging.getLogger(__name__)
+
+
+def _format_rag_context(chunks: list[dict[str, Any]]) -> str:
+    if not chunks:
+        return "No local rule snippet matched."
+    parts = [f"[{c['source']} | {c['section']}]\n{c['full_content']}" for c in chunks]
+    return "\n\n---\n\n".join(parts)
+
+
+def _to_rag_sources(chunks: list[dict[str, Any]]) -> list[RAGSource]:
+    return [
+        RAGSource(
+            source=c["source"],
+            section=c["section"],
+            score=float(c["score"]),
+            excerpt=c["excerpt"],
+        )
+        for c in chunks
+    ]
+
+
+def _normalize_category(raw: str | None) -> WasteCategory:
+    val = (raw or "residual").strip().lower()
+    aliases = {
+        "organic": "biodegradable",
+        "wet": "biodegradable",
+        "compostable": "biodegradable",
+        "recycle": "recyclable",
+        "dry": "recyclable",
+        "e-waste": "electronic",
+        "ewaste": "electronic",
+        "electronics": "electronic",
+        "non-recyclable": "residual",
+        "nonrecyclable": "residual",
+        "general": "residual",
+        "landfill": "residual",
+        "toxic": "hazardous",
+        "biomedical": "hazardous",
+    }
+    val = aliases.get(val, val)
+    try:
+        return WasteCategory(val)
+    except ValueError:
+        return WasteCategory.residual
+
+
+def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedItem:
+    cat = _normalize_category(raw.get("category"))
+    meta = CATEGORY_META[cat.value]
+    is_ewaste = bool(raw.get("is_ewaste") or cat == WasteCategory.electronic)
+    safety = raw.get("safety_warning")
+    if cat == WasteCategory.electronic and not safety:
+        safety = {
+            "te": "దీనిని నలపవద్దు, కాల్చవద్దు లేదా సాధారణ చెత్త డబ్బాలో వేయవద్దు. బ్యాటరీ టెర్మినల్స్‌కు టేప్ వేసి అధికారిక ఇ-వ్యర్థాల కేంద్రంలో ఇవ్వండి.",
+            "hi": "इसे कुचलें, जलाएं या सामान्य कूड़ेदान में न फेंकें। बैटरी टर्मिनलों पर टेप लगाकर अधिकृत ई-कचरा केंद्र में दें।",
+            "ta": "இதை நசுக்கவோ, எரிக்கவோ அல்லது சாதாரண குப்பைத் தொட்டியில் போடவோ வேண்டாம். அதிகாரப்பூர்வ மின்-கழிவு மையத்தில் வழங்கவும்.",
+            "kn": "ಇದನ್ನು ನುಜ್ಜುಗುಜ್ಜು ಮಾಡಬೇಡಿ, ಸುಡಬೇಡಿ ಅಥವಾ ಸಾಮಾನ್ಯ ಕಸದ ಬುಟ್ಟಿಯಲ್ಲಿ ಹಾಕಬೇಡಿ. ಅಧಿಕೃತ ಇ-ತ್ಯಾಜ್ಯ ಕೇಂದ್ರಕ್ಕೆ ನೀಡಿ.",
+        }.get(
+            lang,
+            "Do not crush, burn, or throw in regular household bins. "
+            "Tape battery terminals and drop off at an authorized e-waste collection center.",
+        )
+    elif cat == WasteCategory.hazardous and not safety:
+        safety = {
+            "te": "పిల్లలకు మరియు వేడికి దూరంగా మూసి ఉంచండి. రసాయనాలు లేదా మందులను ఎప్పుడూ డ్రెయిన్‌లో పోయవద్దు.",
+            "hi": "बच्चों और गर्मी से दूर सीलबंद रखें। रसायन या दवाएं कभी नाली में न बहाएं।",
+            "ta": "குழந்தைகள் மற்றும் வெப்பத்திலிருந்து விலக்கி மூடி வைக்கவும். ரசாயனங்களை வடிகாலில் ஊற்ற வேண்டாம்.",
+            "kn": "ಮಕ್ಕಳಿಂದ ಮತ್ತು ಶಾಖದಿಂದ ದೂರವಾಗಿ ಮುಚ್ಚಿ ಇಡಿ. ರಾಸಾಯನಿಕಗಳನ್ನು ಚರಂಡಿಗೆ ಸುರಿಯಬೇಡಿ.",
+        }.get(
+            lang,
+            "Keep sealed away from children and heat. Never pour chemicals or medicines down drains.",
+        )
+
+    conf_raw = raw.get("confidence", 0.75)
+    try:
+        conf = max(0.0, min(1.0, float(conf_raw)))
+    except (TypeError, ValueError):
+        conf = 0.75
+
+    return ClassifiedItem(
+        item_name=str(raw.get("item_name") or "Unknown item"),
+        material=str(raw.get("material") or "mixed"),
+        category=cat,
+        bin_label=localized_bin_label(cat.value, lang),
+        color=meta["color"],
+        confidence=round(conf, 2),
+        contamination_note=raw.get("contamination_note"),
+        explanation=str(raw.get("explanation") or ""),
+        disposal_steps=[str(s) for s in (raw.get("disposal_steps") or []) if str(s).strip()],
+        recycling_reuse_tips=[
+            str(t) for t in (raw.get("recycling_reuse_tips") or []) if str(t).strip()
+        ],
+        waste_reduction_tip=raw.get("waste_reduction_tip"),
+        is_ewaste=is_ewaste,
+        safety_warning=str(safety) if safety else None,
+    )
+
+
+def _classification_schema_instructions(lang: str) -> str:
+    lang_label = language_name(lang)
+    return f"""Respond ONLY with a valid JSON object matching this exact structure (write all user-facing prose values in {lang_label}, keep JSON keys and `category` enum strictly in English):
+{{
+  "needs_retake": false,
+  "retake_message": null,
+  "items": [
+    {{
+      "item_name": "specific name of item",
+      "material": "plastic | paper | metal | glass | organic | e-waste | hazardous | mixed",
+      "category": "biodegradable | recyclable | hazardous | electronic | residual",
+      "confidence": 0.0 to 1.0,
+      "contamination_note": "note if greasy/wet/dirty/damaged, else null",
+      "explanation": "clear 2-3 sentence reason why it belongs in this category",
+      "disposal_steps": ["step 1", "step 2", "step 3"],
+      "recycling_reuse_tips": ["practical tip 1", "practical tip 2"],
+      "waste_reduction_tip": "one practical way to generate less of this waste",
+      "is_ewaste": false,
+      "safety_warning": "required warning for e-waste, batteries, sharp glass, or hazardous items; else null"
+    }}
+  ]
+}}
+Rules:
+- Use ONLY these 5 categories: biodegradable, recyclable, hazardous, electronic, residual.
+- Write item_name, contamination_note, explanation, disposal_steps, recycling_reuse_tips, waste_reduction_tip, safety_warning, and retake_message ENTIRELY in {lang_label} script (no unnecessary English mixing).
+- OFF-TOPIC / UNRELATED CHECK: If the user's text input is NOT about a physical waste item, material, recycling, composting, or disposal (for example: celebrities, movies, sports, coding, math, weather, random gibberish), DO NOT invent a waste classification! Instead set `needs_retake=true`, `items=[]`, and set `retake_message` to a polite message in {lang_label} asking them to enter a waste-related item (e.g., plastic bottle, oily pizza box, old battery, vegetable peels).
+- Order `items` with the MOST prominent/largest waste item or group FIRST.
+- Check contamination carefully (e.g., greasy pizza box base != recyclable; clean lid = recyclable).
+- Give material-appropriate disposal steps ONLY — NEVER tell users to "rinse" food scraps, bread, vegetables, paper, batteries, or e-waste (rinsing is only for cleanable recyclable containers like plastic bottles, cans, and glass jars).
+- For e-waste/batteries/bulbs/chargers/PCBs, ALWAYS set is_ewaste=true and include a strong safety_warning.
+- If image is blurry, too dark, or shows no identifiable waste item, set needs_retake=true with a helpful retake_message and items=[]."""
+
+
+class WasteService:
+    """Handles dynamic Vision + RAG + GenAI workflows for all core features."""
+
+    def classify_image(
+        self,
+        image_bytes: bytes,
+        mime_type: str,
+        filename: str,
+        language: str = "en",
+        client_id: str = "default-client",
+    ) -> ClassificationResponse:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+
+        # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image!)
+        detect_prompt = (
+            "Inspect this image carefully and decide FIRST whether it actually shows waste, "
+            "recycling, packaging, food scraps, broken/old household items, batteries, bulbs, "
+            "e-waste, medical/chemical waste, or a waste-sorting scene.\n"
+            "STRICT NON-WASTE CHECK:\n"
+            "- If the image is blurry, pitch dark, blank, OR shows an UNRELATED non-waste subject "
+            "(for example: a person/selfie/portrait, animal/pet, car/bike/vehicle, building/room, "
+            "park/landscape/sky/nature scenery, software/website/dashboard screenshot, text document, "
+            "meme/cartoon/logo, or clean non-waste object with no disposal/recycling context), set "
+            "`is_waste_related`: false, `needs_retake`: true, `detected`: [], and write "
+            f"`retake_message` ENTIRELY in {lang_label} that: "
+            "(1) clearly states WHAT the image actually shows (e.g., a website dashboard, a car, a person, a landscape), "
+            "(2) explains that it is not a waste/recycling item, and "
+            "(3) politely asks the user to upload a waste-related image (such as plastic bottles, food scraps, cardboard, batteries, or e-waste).\n"
+            "- If the image IS waste-related, set `is_waste_related`: true, `needs_retake`: false, "
+            "`retake_message`: null, and list the MOST prominent waste/household items visible "
+            "(even unusual/unseen items), ORDERED from largest/most dominant in the photo to smallest. "
+            "If the photo shows a large mixed pile of similar items (e.g., many vegetables, fruits, and bread), "
+            "group them accurately (e.g., 'Mixed vegetables (peppers, eggplants, cabbage, tomatoes, spring onions)', "
+            "'Fruits', 'Bread and bakery scraps') rather than letting one minor item dominate.\n"
+            "Record material and physical condition (clean, wet, greasy, bruised, broken, swollen, rusted).\n"
+            'Return ONLY valid JSON: {"is_waste_related": bool, "scene_description": str, '
+            '"needs_retake": bool, "retake_message": str|null, '
+            '"detected": [{"item_name": str, "material": str, "condition": str}]}'
+        )
+        raw_detect = llm_service.analyze_image(
+            image_bytes,
+            mime_type,
+            detect_prompt,
+            system_prompt=(
+                "You are an expert computer-vision waste identification system. "
+                "Analyze only what is actually visible in the pixels. Never fabricate waste items "
+                "if the image is unrelated, blurry, or non-waste."
+            ),
+            max_tokens=700,
+            trace_name="vision-detect-items",
+        )
+        detect_json = extract_json(raw_detect)
+
+        is_waste = detect_json.get("is_waste_related", True)
+        if (
+            is_waste is False
+            or detect_json.get("needs_retake")
+            or not detect_json.get("detected")
+        ):
+            scene = str(detect_json.get("scene_description") or "").strip()
+            msg = detect_json.get("retake_message")
+            if not msg:
+                fallback_by_lang = {
+                    "te": (
+                        f"ఈ చిత్రంలో '{scene}' కనిపిస్తోంది, ఇది చెత్త లేదా రీసైక్లింగ్ వస్తువు కాదు. "
+                        "దయచేసి చెత్త సంబంధిత ఫోటోను (ప్లాస్టిక్ బాటిల్, ఆహార వ్యర్థాలు, కార్డ్‌బోర్డ్, బ్యాటరీ లేదా ఇ-వ్యర్థాలు) అప్‌లోడ్ చేయండి."
+                        if scene
+                        else "ఈ చిత్రం స్పష్టంగా లేదు లేదా చెత్త వస్తువు కనిపించలేదు. దయచేసి స్పష్టమైన చెత్త సంబంధిత ఫోటోను అప్‌లోడ్ చేయండి."
+                    ),
+                    "hi": (
+                        f"इस छवि में '{scene}' दिखाई दे रहा है, जो कचरा या रीसाइक्लिंग वस्तु नहीं है। "
+                        "कृपया कचरे से संबंधित फोटो (प्लास्टिक बोतल, भोजन अपशिष्ट, गत्ता, बैटरी या ई-कचरा) अपलोड करें।"
+                        if scene
+                        else "छवि स्पष्ट नहीं है या कोई कचरा वस्तु नहीं मिली। कृपया साफ कचरे से संबंधित फोटो अपलोड करें।"
+                    ),
+                    "ta": (
+                        f"இந்தப் படத்தில் '{scene}' தெரிகிறது; இது கழிவு அல்லது மறுசுழற்சி பொருள் அல்ல. "
+                        "தயவுசெய்து கழிவு தொடர்பான புகைப்படத்தை (பிளாஸ்டிக் பாட்டில், உணவுக் கழிவு, அட்டை, பேட்டரி) பதிவேற்றவும்."
+                        if scene
+                        else "படம் தெளிவாக இல்லை அல்லது கழிவுப் பொருள் எதுவும் இல்லை. தயவுசெய்து தெளிவான கழிவுப் படத்தை பதிவேற்றவும்."
+                    ),
+                    "kn": (
+                        f"ಈ ಚಿತ್ರದಲ್ಲಿ '{scene}' ಕಾಣುತ್ತಿದೆ; ಇದು ಕಸ ಅಥವಾ ಮರುಬಳಕೆ ವಸ್ತುವಲ್ಲ. "
+                        "ದಯವಿಟ್ಟು ಕಸಕ್ಕೆ ಸಂಬಂಧಿಸಿದ ಫೋಟೋವನ್ನು (ಪ್ಲಾಸ್ಟಿಕ್ ಬಾಟಲಿ, ಆಹಾರ ತ್ಯಾಜ್ಯ, ರಟ್ಟು, ಬ್ಯಾಟರಿ) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ."
+                        if scene
+                        else "ಚಿತ್ರ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ ಅಥವಾ ಯಾವುದೇ ಕಸದ ವಸ್ತು ಕಾಣಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟವಾದ ಕಸದ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ."
+                    ),
+                }
+                msg = fallback_by_lang.get(
+                    lang,
+                    (
+                        f"This image appears to show {scene}, which is not a waste or recycling item. "
+                        "Please upload a waste-related photo (e.g., plastic bottle, food scraps, cardboard, battery, or e-waste)."
+                        if scene
+                        else "The image is unclear or no waste item was found. Please upload a clear waste-related photo."
+                    ),
+                )
+            return ClassificationResponse(
+                id=None,
+                input_type="image",
+                input_summary=filename,
+                language=lang,
+                needs_retake=True,
+                retake_message=str(msg),
+                items=[],
+                rag_sources=[],
+                ai_model=settings.groq_vision_model,
+                created_at=utcnow(),
+            )
+
+        detected_list = detect_json.get("detected", [])[:5]
+        rag_query = " ".join(
+            f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
+            for d in detected_list
+        )
+        rag_chunks = rag_service.search(rag_query)
+
+        # Pass 2: RAG-grounded 5-category classification & multilingual disposal guidance
+        classify_prompt = (
+            f"Detected items from user's uploaded photo:\n{detected_list}\n\n"
+            f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
+            f"If an item is brand new/not directly mentioned in the rules above, apply the closest "
+            f"category, contamination, and safety principles faithfully. Write output prose in {lang_label}.\n\n"
+            f"{_classification_schema_instructions(lang)}"
+        )
+        raw_cls = llm_service.chat_text(
+            [
+                {
+                    "role": "system",
+                    "content": "You are EcoLens AI, a precise, safety-first waste segregation expert.",
+                },
+                {"role": "user", "content": classify_prompt},
+            ],
+            json_mode=True,
+            trace_name="rag-classify-image",
+        )
+        cls_json = extract_json(raw_cls)
+        items = [_build_classified_item(it, lang) for it in (cls_json.get("items") or [])]
+
+        return self._persist_and_respond(
+            input_type="image",
+            input_summary=filename,
+            language=lang,
+            client_id=client_id,
+            items=items,
+            rag_chunks=rag_chunks,
+            model_used=f"{settings.groq_vision_model} + {settings.groq_model}",
+            needs_retake=bool(cls_json.get("needs_retake", False)),
+            retake_message=cls_json.get("retake_message"),
+        )
+
+    def classify_text(
+        self,
+        text: str,
+        language: str = "en",
+        client_id: str = "default-client",
+    ) -> ClassificationResponse:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        rag_chunks = rag_service.search(text)
+
+        prompt = (
+            f"User described waste item(s): \"{text}\"\n\n"
+            f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
+            f"Classify accurately using the closest category and safety rules even if the item is novel. "
+            f"Write all prose values in {lang_label}.\n\n"
+            f"{_classification_schema_instructions(lang)}"
+        )
+        raw = llm_service.chat_text(
+            [
+                {
+                    "role": "system",
+                    "content": "You are EcoLens AI, a precise, safety-first waste segregation expert.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            json_mode=True,
+            trace_name="rag-classify-text",
+        )
+        data = extract_json(raw)
+        items = [_build_classified_item(it, lang) for it in (data.get("items") or [])]
+
+        return self._persist_and_respond(
+            input_type="text",
+            input_summary=text,
+            language=lang,
+            client_id=client_id,
+            items=items,
+            rag_chunks=rag_chunks,
+            model_used=settings.groq_model,
+            needs_retake=bool(data.get("needs_retake", False)),
+            retake_message=data.get("retake_message"),
+        )
+
+    def _persist_and_respond(
+        self,
+        *,
+        input_type: str,
+        input_summary: str,
+        language: str,
+        client_id: str,
+        items: list[ClassifiedItem],
+        rag_chunks: list[dict[str, Any]],
+        model_used: str,
+        needs_retake: bool = False,
+        retake_message: str | None = None,
+    ) -> ClassificationResponse:
+        now = utcnow()
+        sources = _to_rag_sources(rag_chunks)
+        record_id = None
+        if items:
+            first = items[0]
+            record_id = db.save_classification(
+                {
+                    "client_id": client_id,
+                    "input_type": input_type,
+                    "input_summary": input_summary[:200],
+                    "item_name": ", ".join(it.item_name for it in items)[:180],
+                    "material": first.material,
+                    "primary_category": first.category.value,
+                    "bin_label": first.bin_label,
+                    "color": first.color,
+                    "confidence": first.confidence,
+                    "explanation": first.explanation,
+                    "disposal_steps": first.disposal_steps,
+                    "reuse_tips": first.recycling_reuse_tips,
+                    "safety_warning": first.safety_warning,
+                    "items": [it.model_dump(mode="json") for it in items],
+                    "rag_sources": [s.model_dump() for s in sources],
+                    "language": language,
+                    "ai_model": model_used,
+                    "created_at": now,
+                }
+            )
+        return ClassificationResponse(
+            id=record_id,
+            input_type=input_type,  # type: ignore[arg-type]
+            input_summary=input_summary,
+            language=language,
+            needs_retake=needs_retake,
+            retake_message=retake_message,
+            items=items,
+            rag_sources=sources,
+            ai_model=model_used,
+            created_at=now,
+        )
+
+    # --- Feature #9: Home Composting Generator ---
+
+    def generate_composting_guide(
+        self, waste_types: list[str], living_space: str, language: str = "en"
+    ) -> dict[str, Any]:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        chunks = rag_service.search(f"home composting {living_space} {' '.join(waste_types)}")
+        prompt = (
+            f"Create a tailored home composting plan for a {living_space} using these waste items: {waste_types}.\n"
+            f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
+            f"OFF-TOPIC CHECK: If the entered waste items are clearly NOT related to organic waste/composting/food/garden "
+            f"(e.g., movies, coding, sports, gibberish), return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite redirect message in {lang_label} asking for organic waste items like vegetable peels or dry leaves"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
+            '{"title": str, "recommended_method": str, "estimated_days": str, '
+            '"greens_browns_ratio": str, "materials_needed": [str], "steps": [str], '
+            '"avoid_items": [str], "troubleshooting": [{"problem": str, "fix": str}]}'
+        )
+        raw = llm_service.chat_text(
+            [{"role": "user", "content": prompt}],
+            json_mode=True,
+            max_tokens=2200,
+            trace_name="composting-guide",
+        )
+        result = extract_json(raw)
+        result["rag_sources"] = [s.model_dump() for s in _to_rag_sources(chunks)]
+        result["language"] = lang
+        return result
+
+    # --- Feature #10: Creative Reuse / DIY Upcycling ---
+
+    def generate_reuse_ideas(
+        self, item: str, skill_level: str = "easy", language: str = "en"
+    ) -> dict[str, Any]:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        chunks = rag_service.search(f"creative reuse DIY upcycling {item}")
+        prompt = (
+            f"Suggest 4 creative, safe, practical DIY reuse/upcycling ideas for '{item}' at '{skill_level}' difficulty.\n"
+            f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
+            f"OFF-TOPIC CHECK: If '{item}' is NOT a household item/material that can be reused or upcycled "
+            f"(e.g., movies, celebrities, coding, sports, random gibberish), return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a reusable household item like plastic bottles, glass jars, or cardboard boxes"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
+            '{"item": str, "ideas": [{"title": str, "difficulty": "easy|medium|hard", '
+            '"time_needed": str, "materials_needed": [str], "steps": [str], "impact_note": str}]}'
+        )
+        raw = llm_service.chat_text(
+            [{"role": "user", "content": prompt}],
+            json_mode=True,
+            max_tokens=2200,
+            trace_name="reuse-ideas",
+        )
+        result = extract_json(raw)
+        result["rag_sources"] = [s.model_dump() for s in _to_rag_sources(chunks)]
+        result["language"] = lang
+        return result
+
+    # --- Feature #15: Household Waste Management Plan ---
+
+    def generate_household_plan(
+        self,
+        household_size: int,
+        living_space: str,
+        challenges: list[str],
+        has_compost_interest: bool,
+        language: str = "en",
+        client_id: str = "default-client",
+    ) -> dict[str, Any]:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        chunks = rag_service.search(f"household waste segregation bins composting {living_space}")
+        prompt = (
+            f"Create a practical household waste management plan:\n"
+            f"- Size: {household_size} people\n- Space: {living_space}\n"
+            f"- Challenges: {challenges or ['general segregation']}\n"
+            f"- Composting interest: {has_compost_interest}\n"
+            f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
+            f"Return ONLY valid JSON with all prose in {lang_label}:\n"
+            '{"title": str, "bin_setup": [{"bin": str, "color": str, "location": str, "what_goes_in": str}], '
+            '"daily_routine": [str], "weekly_routine": [str], "monthly_ewaste_hazardous": [str], '
+            '"reduction_goals": [str], "estimated_diversion_target": str}'
+        )
+        raw = llm_service.chat_text(
+            [{"role": "user", "content": prompt}],
+            json_mode=True,
+            max_tokens=2400,
+            trace_name="household-plan",
+        )
+        plan = extract_json(raw)
+        plan_id = db.save_plan(
+            {
+                "client_id": client_id,
+                "household_size": household_size,
+                "living_space": living_space,
+                "language": lang,
+                "plan_json": plan,
+            }
+        )
+        return {"id": plan_id, "language": lang, "plan": plan, "rag_sources": [s.model_dump() for s in _to_rag_sources(chunks)]}
+
+    # --- Feature #12: AI Insight for Daily/Weekly Summary ---
+
+    def summarize_activity_tip(self, stats: dict[str, Any], language: str = "en") -> str | None:
+        if not settings.groq_configured or stats.get("total_items", 0) == 0:
+            return None
+        lang_label = language_name(language)
+        try:
+            prompt = (
+                f"Given these {stats['period']} waste tracking stats: "
+                f"total={stats['total_items']}, diversion_rate={stats['diversion_rate']}%, "
+                f"counts={stats['category_counts']}.\n"
+                f"Write ONE encouraging, actionable 2-sentence tip in {lang_label} to improve segregation and cut waste."
+            )
+            return llm_service.chat_text(
+                [{"role": "user", "content": prompt}],
+                max_tokens=180,
+                temperature=0.4,
+                trace_name="summary-tip",
+            )
+        except Exception as exc:
+            logger.debug("Summary tip skipped: %s", exc)
+            return None
+
+    # --- Feature #13: Awareness Poster Structured Content ---
+
+    def generate_poster(
+        self, topic: str, audience: str = "households", language: str = "en", client_id: str = "default-client"
+    ) -> dict[str, Any]:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        chunks = rag_service.search(topic)
+        prompt = (
+            f"Create punchy, clean waste-awareness poster copy on '{topic}' for '{audience}'.\n"
+            f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
+            f"OFF-TOPIC CHECK: If '{topic}' is completely unrelated to waste, recycling, cleanliness, composting, e-waste, "
+            f"or sustainability, return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a waste or environment awareness topic"}}.\n'
+            f"Otherwise return ONLY valid JSON with all text in {lang_label} (short scannable lines suitable for a poster):\n"
+            '{"headline": str, "subtitle": str, "badge_text": str, '
+            '"do_list": [str, str, str], "dont_list": [str, str, str], '
+            '"key_stat": str, "cta": str, "theme": "emerald|ocean|amber|coral"}'
+        )
+        raw = llm_service.chat_text(
+            [{"role": "user", "content": prompt}],
+            json_mode=True,
+            trace_name="awareness-poster",
+        )
+        poster = extract_json(raw)
+        if poster.get("off_topic"):
+            return {"off_topic": True, "message": poster.get("message"), "language": lang}
+        poster_id = db.save_poster(
+            {
+                "client_id": client_id,
+                "topic": topic,
+                "language": lang,
+                "poster_data": poster,
+            }
+        )
+        return {"id": poster_id, "topic": topic, "language": lang, "poster": poster}
+
+    # --- Feature #16: Educational Quiz Generator ---
+
+    def generate_quiz(
+        self,
+        topic: str,
+        difficulty: str,
+        num_questions: int,
+        language: str = "en",
+        client_id: str = "default-client",
+    ) -> dict[str, Any]:
+        lang = normalize_language(language)
+        lang_label = language_name(lang)
+        chunks = rag_service.search(f"quiz recycling waste {topic}")
+        prompt = (
+            f"Generate {num_questions} engaging multiple-choice questions on '{topic}' "
+            f"at '{difficulty}' difficulty.\n"
+            f"Reference rules:\n{_format_rag_context(chunks)}\n\n"
+            f"OFF-TOPIC CHECK: If '{topic}' is completely unrelated to waste management, recycling, composting, "
+            f"pollution, e-waste, or environment, return ONLY JSON: "
+            f'{{"off_topic": true, "message": "polite message in {lang_label} asking for a waste or recycling quiz topic"}}.\n'
+            f"Otherwise return ONLY valid JSON with all prose in {lang_label}:\n"
+            '{"title": str, "questions": [{"id": 1, "question": str, '
+            '"options": [str, str, str, str], "correct_index": 0, "explanation": str}]}'
+        )
+        raw = llm_service.chat_text(
+            [{"role": "user", "content": prompt}],
+            json_mode=True,
+            max_tokens=2400,
+            trace_name="quiz-generate",
+        )
+        data = extract_json(raw)
+        if data.get("off_topic"):
+            return {"off_topic": True, "message": data.get("message"), "language": lang}
+        questions = data.get("questions") or []
+        for idx, q in enumerate(questions, start=1):
+            q["id"] = idx
+        quiz_id = db.save_quiz_bundle(
+            {
+                "client_id": client_id,
+                "title": data.get("title") or f"{topic.title()} Quiz",
+                "topic": topic,
+                "difficulty": difficulty,
+                "language": lang,
+                "questions": questions,
+            }
+        )
+        # Strip answer keys before sending to frontend!
+        public_questions = [
+            {"id": q["id"], "question": q.get("question", ""), "options": q.get("options", [])}
+            for q in questions
+        ]
+        return {
+            "quiz_id": quiz_id,
+            "title": data.get("title") or f"{topic.title()} Quiz",
+            "topic": topic,
+            "difficulty": difficulty,
+            "language": lang,
+            "questions": public_questions,
+        }
+
+
+waste_service = WasteService()
