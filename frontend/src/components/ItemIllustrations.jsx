@@ -52,12 +52,24 @@ export function resolveSpecificItemKey(itemName = "", material = "", category = 
     return "chemical";
   }
 
-  // Paper bags & paper items BEFORE generic "bag" or "box"!
-  if (/paper bag|kraft bag|brown bag|paper pouch/.test(s)) return "paper_bag";
-  if (/tissue|wipe|napkin|paper towel|toilet paper/.test(s)) return "tissue";
-  if (/plate|paper plate|disposable plate/.test(s)) return "paper_plate";
-  if (/cardboard|corrugated|carton|roll|tube|paper box/.test(s)) return "cardboard";
-  if (/paper|newspaper|magazine|book|envelope|sheet/.test(s) && !/plastic/.test(s)) return "paper";
+  // Organic / Food items FIRST if clearly edible/plant/biodegradable (prevents "bread rolls" matching cardboard "roll"!)
+  if (
+    (cat === "biodegradable" && !/\b(paper|cardboard|box|bag|cup)\b/.test(s)) ||
+    /\b(bread|rolls?|loaf|loaves|banana|apple|orange|lemon|citrus|mango|vegetable|vegetables|tomato|onion|cabbage|lettuce|eggplant|zucchini|cucumber|celery|pepper|food scrap|leftover|peel|tea|coffee|leaf|leaves|flower)\b/.test(s)
+  ) {
+    if (/\bbanana\b/.test(s)) return "banana";
+    if (/\b(apple|orange|lemon|citrus|mango|fruit)\b/.test(s)) return "fruit";
+    if (/\b(tea|coffee)\b/.test(s)) return "tea_coffee";
+    if (/\b(leaf|leaves|celery|scallion|green onion|flower|plant|garden|grass|marigold)\b/.test(s)) return "leaf";
+    return "food_scraps";
+  }
+
+  // Paper bags & paper items BEFORE generic "bag" or "box"! (strict word boundaries)
+  if (/\b(paper bag|kraft bag|brown bag|paper pouch)\b/.test(s)) return "paper_bag";
+  if (/\b(tissue|wipe|napkin|paper towel|toilet paper)\b/.test(s)) return "tissue";
+  if (/\b(plate|paper plate|disposable plate)\b/.test(s)) return "paper_plate";
+  if (/\b(cardboard|corrugated|carton|paper roll|cardboard roll|toilet roll|paper tube|paper box)\b/.test(s)) return "cardboard";
+  if (/\b(paper|newspaper|magazine|book|envelope|sheet)\b/.test(s) && !/\bplastic\b/.test(s)) return "paper";
 
   // Trash / Garbage bags BEFORE carry bags
   if (/trash bag|garbage bag|bin bag|black bag|refuse bag|rubbish bag/.test(s)) return "trash_bag";

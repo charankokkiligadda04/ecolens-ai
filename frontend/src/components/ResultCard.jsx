@@ -201,33 +201,44 @@ function resolveGroupKey(item) {
   const both = `${mat} ${name}`;
 
   // 1. Strict safety categories first
-  if (cat === "electronic" || item.is_ewaste || /battery|batteries|charger|cable|bulb|cfl|led|pcb|phone|earbud|e-waste/.test(both)) {
+  if (cat === "electronic" || item.is_ewaste || /\b(battery|batteries|charger|cable|bulb|cfl|led|pcb|phone|earbud|e-waste|electronic)\b/.test(both)) {
     return "electronic";
   }
-  if (cat === "hazardous" || /syringe|needle|medicine|tablet|acid|paint|pesticide|bleach|chemical|lighter|aerosol|medical/.test(both)) {
+  if (cat === "hazardous" || /\b(syringe|needle|medicine|tablet|acid|paint|pesticide|bleach|chemical|lighter|aerosol|medical)\b/.test(both)) {
     return "hazardous";
   }
 
-  // 2. Check PAPER & PAPER BAGS BEFORE generic "bag" so "Brown paper bag" goes to Paper Waste!
-  if (/paper bag|kraft|brown bag|paper|cardboard|newspaper|carton|cupboard|roll|corrugated/.test(both) && !/plastic/.test(both)) {
+  // 2. If backend classified it as biodegradable food/plant waste (unless explicitly a paper/cardboard item), keep it in Organic!
+  const isFoodOrBakery = /\b(bread|loaf|loaves|rolls?|bun|cake|biscuit|rice|curry|vegetable|vegetables|fruit|fruits|banana|apple|orange|lemon|tomato|tomatoes|onion|onions|cabbage|lettuce|eggplant|pepper|peppers|zucchini|cucumber|celery|food scrap|food waste|leftover|peel|peels|tea|coffee|eggshell|egg shell|flower|leaf|leaves)\b/.test(name);
+  if (
+    (cat === "biodegradable" && !/\b(paper|cardboard|newspaper|bag|bags|box|carton)\b/.test(mat)) ||
+    (isFoodOrBakery && !/\b(can|cans|tin|bottle|wrapper|packet|container|box|bag|cup)\b/.test(name))
+  ) {
+    return "organic";
+  }
+
+  // 3. Check PAPER & PAPER BAGS BEFORE generic "bag" (strict word boundaries — NO bare "roll" matching "bread rolls"!)
+  if (/\b(paper bag|kraft|brown bag|paper|cardboard|newspaper|carton|corrugated|paper roll|cardboard roll|toilet roll|paper tube|tissue|napkin)\b/.test(both) && !/\bplastic\b/.test(both)) {
     return "paper";
   }
-  // 3. Plastic & multi-layer wrappers BEFORE "foil"
-  if (/wrapper|chips|snack|sachet|candy|chocolate|biscuit|lays|kurkure|plastic|pet\b|hdpe|ldpe|poly|trash bag|garbage bag|bag\b|bags\b|cover\b|covers\b|pouch|cutlery|straw|bottle|caps\b|container/.test(both) && !/glass|amber bottle/.test(both)) {
+
+  // 4. Plastic & multi-layer wrappers BEFORE "foil"
+  if (/\b(wrapper|wrappers|chips|snack|sachet|candy|chocolate|biscuit wrapper|lays|kurkure|plastic|pet|hdpe|ldpe|polythene|trash bag|garbage bag|bag|bags|cover|covers|pouch|cutlery|straw|straws|bottle|bottles|caps|container|containers|cup|cups)\b/.test(both) && !/\b(glass|amber bottle|paper)\b/.test(both)) {
     return "plastic";
   }
-  if (/metal|aluminum|aluminium|steel|tin|foil|soda can|beverage can|\bcan\b|\bcans\b/.test(both)) {
+
+  // 5. Metal (strict word boundaries — NO bare "tin" matching "tiny"!)
+  if (/\b(metal|aluminum|aluminium|steel|tin|foil|soda can|beverage can|can|cans)\b/.test(both)) {
     return "metal";
   }
-  if (/\bglass\b|mirror|amber bottle/.test(both)) {
+
+  // 6. Glass
+  if (/\b(glass|mirror|amber bottle)\b/.test(both)) {
     return "glass";
   }
 
-  // 3. Organic / biodegradable ONLY for true food scraps & plant matter
-  if (
-    cat === "biodegradable" ||
-    /organic|biodegradable|food scrap|food waste|leftover|banana|fruit|veg|peel|bread|leaf|leaves|flower|tea|coffee|egg|compost/.test(both)
-  ) {
+  // 7. Organic fallback
+  if (cat === "biodegradable" || /\b(organic|biodegradable|compost)\b/.test(both)) {
     return "organic";
   }
 
