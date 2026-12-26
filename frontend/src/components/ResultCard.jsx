@@ -376,56 +376,75 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                 </svg>
               )}
 
-              {items.map((item, idx) => {
-                const gk = resolveGroupKey(item);
-                const gm = GROUP_META[gk] || GROUP_META.other;
-                const st = getCategoryStyle(item.category);
-                const active = selectedIdx === idx;
-                const dimmed = selectedIdx !== null && !active;
-                const hasPoly = Array.isArray(item.polygon) && item.polygon.length >= 3;
+              {(() => {
                 const anyPoly = items.some((it) => Array.isArray(it.polygon) && it.polygon.length >= 3);
+                const placed = [];
+                return items.map((item, idx) => {
+                  const gk = resolveGroupKey(item);
+                  const gm = GROUP_META[gk] || GROUP_META.other;
+                  const st = getCategoryStyle(item.category);
+                  const active = selectedIdx === idx;
+                  const dimmed = selectedIdx !== null && !active;
+                  const hasPoly = Array.isArray(item.polygon) && item.polygon.length >= 3;
 
-                let cx = null;
-                let cy = null;
-                if (Array.isArray(item.point) && item.point.length === 2) {
-                  [cx, cy] = item.point;
-                } else if (Array.isArray(item.bbox) && item.bbox.length === 4) {
-                  cx = (item.bbox[0] + item.bbox[2]) / 2;
-                  cy = (item.bbox[1] + item.bbox[3]) / 2;
-                }
-                if (cx === null || cy === null) return null;
+                  let cx = null;
+                  let cy = null;
+                  if (Array.isArray(item.point) && item.point.length === 2) {
+                    [cx, cy] = item.point;
+                  } else if (Array.isArray(item.bbox) && item.bbox.length === 4) {
+                    cx = (item.bbox[0] + item.bbox[2]) / 2;
+                    cy = (item.bbox[1] + item.bbox[3]) / 2;
+                  }
+                  if (cx === null || cy === null) return null;
 
-                return (
-                  <button
-                    key={`dot-${idx}`}
-                    type="button"
-                    onClick={() => handleCardClick(idx)}
-                    onMouseEnter={() => onSelect(idx)}
-                    onMouseLeave={() => onSelect(null)}
-                    title={`${idx + 1}. ${item.item_name} • ${t[`grp_${gk}`] || gk} (${t[`cat_${item.category}`] || st.label})`}
-                    style={{
-                      left: `${cx}%`,
-                      top: `${cy}%`,
-                      backgroundColor: gm.color,
-                      opacity: dimmed ? 0.35 : 1,
-                    }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-110 focus:outline-none ${
-                      hasPoly
-                        ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]"
-                        : anyPoly
-                        ? "gap-1 rounded-full px-2 py-0.5 text-[10px]"
-                        : "h-7 w-7 rounded-full text-xs"
-                    } ${active ? "z-30 scale-115 ring-4 ring-white" : "z-20"}`}
-                  >
-                    <span>{idx + 1}</span>
-                    {anyPoly ? (
-                      <span className="max-w-[92px] truncate font-bold leading-none">
-                        {item.item_name}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+                  // Keep pills strictly inside the visible frame (prevents edge clipping!)
+                  const xPad = anyPoly ? 14 : 6;
+                  const yPad = 7;
+                  cx = Math.max(xPad, Math.min(100 - xPad, cx));
+                  cy = Math.max(yPad, Math.min(100 - yPad, cy));
+
+                  // Gentle collision nudge so overlapping pills never stack invisibly on top of each other
+                  for (let attempt = 0; attempt < 4; attempt++) {
+                    const hit = placed.some(
+                      (p) => Math.abs(p.x - cx) < (anyPoly ? 16 : 8) && Math.abs(p.y - cy) < 7
+                    );
+                    if (!hit) break;
+                    cy = cy + 8 <= 100 - yPad ? cy + 8 : Math.max(yPad, cy - 8);
+                  }
+                  placed.push({ x: cx, y: cy });
+
+                  return (
+                    <button
+                      key={`dot-${idx}`}
+                      type="button"
+                      onClick={() => handleCardClick(idx)}
+                      onMouseEnter={() => onSelect(idx)}
+                      onMouseLeave={() => onSelect(null)}
+                      title={`${idx + 1}. ${item.item_name} • ${t[`grp_${gk}`] || gk} (${t[`cat_${item.category}`] || st.label})`}
+                      style={{
+                        left: `${cx}%`,
+                        top: `${cy}%`,
+                        backgroundColor: gm.color,
+                        opacity: dimmed ? 0.35 : 1,
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-110 focus:outline-none ${
+                        hasPoly
+                          ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]"
+                          : anyPoly
+                          ? "gap-1 rounded-full px-2 py-0.5 text-[10px]"
+                          : "h-7 w-7 rounded-full text-xs"
+                      } ${active ? "z-30 scale-115 ring-4 ring-white" : "z-20"}`}
+                    >
+                      <span>{idx + 1}</span>
+                      {anyPoly ? (
+                        <span className="max-w-[92px] truncate font-bold leading-none">
+                          {item.item_name}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                });
+              })()}
             </div>
             {/* Compact Numbered Color-Dot Index with Exact Item Names */}
             <div className="mt-3 flex flex-wrap justify-center gap-1.5">

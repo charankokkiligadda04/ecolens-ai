@@ -210,6 +210,71 @@ def _classify_schema_check_skip(raw: Any) -> bool:
     return bool(raw is True or str(raw).strip().lower() == "true")
 
 
+def _normalize_coords_to_pct(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Auto-detect and normalize VLM coordinate scales (`0..1`, `0..100`, or Qwen3-VL `0..1000`) to `0..100%`."""
+    all_vals: list[float] = []
+    for it in items:
+        for key in ("point", "bbox"):
+            arr = it.get(key)
+            if isinstance(arr, (list, tuple)):
+                for v in arr:
+                    try:
+                        all_vals.append(float(v))
+                    except (TypeError, ValueError):
+                        pass
+    if not all_vals:
+        return items
+    mx = max(all_vals)
+    scale = 1.0
+    if mx > 100.5:
+        scale = 0.1  # Qwen3-VL 0..1000 normalized grid -> 0..100%
+    elif mx <= 1.05:
+        scale = 100.0  # 0..1 normalized -> 0..100%
+
+    out: list[dict[str, Any]] = []
+    for it in items:
+        copy = dict(it)
+        raw_box = copy.get("bbox")
+        if isinstance(raw_box, (list, tuple)) and len(raw_box) == 4:
+            try:
+                vals = [max(0.0, min(100.0, float(v) * scale)) for v in raw_box]
+                # Fix swapped order if model returned [x2, y2, x1, y1]
+                x1, x2 = min(vals[0], vals[2]), max(vals[0], vals[2])
+                y1, y2 = min(vals[1], vals[3]), max(vals[1], vals[3])
+                if x2 > x1 + 1.5 and y2 > y1 + 1.5:
+                    copy["bbox"] = [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)]
+                else:
+                    copy["bbox"] = None
+            except (TypeError, ValueError):
+                copy["bbox"] = None
+
+        raw_pt = copy.get("point")
+        if isinstance(raw_pt, (list, tuple)) and len(raw_pt) == 2:
+            try:
+                px = max(3.0, min(97.0, float(raw_pt[0]) * scale))
+                py = max(3.0, min(97.0, float(raw_pt[1]) * scale))
+                copy["point"] = [round(px, 1), round(py, 1)]
+            except (TypeError, ValueError):
+                copy["point"] = None
+        if copy.get("point") is None and copy.get("bbox"):
+            b = copy["bbox"]
+            copy["point"] = [round((b[0] + b[2]) / 2, 1), round((b[1] + b[3]) / 2, 1)]
+        out.append(copy)
+    return out
+
+
+_VAGUE_PILE_MARKERS = (
+    "mixed waste", "mixed trash", "mixed garbage", "waste pile", "trash pile",
+    "garbage pile", "assorted waste", "miscellaneous waste", "general waste pile",
+    "various waste", "unknown waste pile", "mixed waste bag",
+)
+
+
+def _is_vague_pile_label(name: str) -> bool:
+    low = str(name or "").strip().lower()
+    return any(m in low for m in _VAGUE_PILE_MARKERS)
+
+
 def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedItem:
     cat = _normalize_category(raw.get("category"))
     meta = CATEGORY_META[cat.value]
@@ -485,9 +550,9 @@ class WasteService:
                 ph = float(p.get("height", 0))
                 if pw < 16 or ph < 16:
                     continue
-                # Skip tiny noisy micro-blobs (<0.35% of image area) and giant full-frame background boxes
+                # Skip tiny noisy micro-blobs (<0.35% of image area) and giant pile-swallowing boxes
                 area_pct = (pw * ph) / max(1.0, iw * ih)
-                if area_pct < 0.0035 or (len(preds) > 1 and area_pct > 0.78):
+                if area_pct < 0.0035 or (len(preds) > 1 and area_pct > 0.58):
                     continue
                 x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
                 y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
@@ -652,7 +717,11 @@ class WasteService:
                 created_at=utcnow(),
             )
 
-        vlm_items = detect_json.get("detected", [])[:10]
+        vlm_items = _normalize_coords_to_pct(detect_json.get("detected", [])[:10])
+        # Drop vague mega-pile entries when specific distinct items are already detected
+        specific_vlm = [vi for vi in vlm_items if not _is_vague_pile_label(vi.get("item_name", ""))]
+        if specific_vlm:
+            vlm_items = specific_vlm
 
         if rf_items:
             # HYBRID FUSION: keep Roboflow's pixel-exact polygon masks, BUT ask Vision VLM to verify
@@ -731,8 +800,12 @@ class WasteService:
                         r["category_hint"] = new_cat
                 fused_items.append(r)
 
-            # Merge any distinct waste category/object found by Vision Pass 1 that Roboflow MISSED
-            # (e.g., huge Organic food scraps mound, cardboard box, glass bottle, battery, etc.)
+            fused_items = _normalize_coords_to_pct(fused_items) if fused_items else []
+            # Drop vague mega-pile boxes (e.g., "Mixed waste bag contents") when specific items exist!
+            specific_fused = [f for f in fused_items if not _is_vague_pile_label(f.get("item_name", ""))]
+            if specific_fused:
+                fused_items = specific_fused
+            # Re-run merge cleanly against non-vague polygons so real items aren't blocked by a giant pile box!
             for vi in vlm_items:
                 if len(fused_items) >= 12:
                     break
@@ -746,7 +819,6 @@ class WasteService:
                 )
                 if same_name_exists:
                     continue
-                # Allow slightly more edge overlap when Vision found a DIFFERENT material category (e.g. food mound next to trays)
                 overlaps_existing = any(
                     (
                         _bbox_iou(vi.get("bbox"), f.get("bbox"))
@@ -814,15 +886,11 @@ class WasteService:
                 if d.get("polygon"):
                     # Keep exact Roboflow geometry so polygons, boxes & dots align 1:1 with the photo
                     it["polygon"] = d["polygon"]
-                    if d.get("bbox"):
-                        it["bbox"] = d["bbox"]
-                    if d.get("point"):
-                        it["point"] = d["point"]
-                else:
-                    if not it.get("bbox") and d.get("bbox"):
-                        it["bbox"] = d["bbox"]
-                    if not it.get("point") and d.get("point"):
-                        it["point"] = d["point"]
+                # ALWAYS prefer pixel-grounded Vision/Roboflow coords over Pass 2 text-only LLM echoes
+                if d.get("bbox"):
+                    it["bbox"] = d["bbox"]
+                if d.get("point"):
+                    it["point"] = d["point"]
             _apply_strict_bin_override(it, eng_hint, lang)
         items = [_build_classified_item(it, lang) for it in raw_items]
         # Remove duplicate non-polygon LLM text entries, but keep EVERY distinct spatial polygon instance!
