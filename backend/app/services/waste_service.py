@@ -142,6 +142,39 @@ def _apply_strict_bin_override(
     return raw_item
 
 
+def _bbox_iou(a: list[float] | None, b: list[float] | None) -> float:
+    if not a or not b or len(a) != 4 or len(b) != 4:
+        return 0.0
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0:
+        return 0.0
+    area_a = max(1e-6, (a[2] - a[0]) * (a[3] - a[1]))
+    area_b = max(1e-6, (b[2] - b[0]) * (b[3] - b[1]))
+    return inter / (area_a + area_b - inter)
+
+
+def _point_in_bbox(pt: list[float] | None, box: list[float] | None) -> bool:
+    if not pt or not box or len(pt) != 2 or len(box) != 4:
+        return False
+    return box[0] <= pt[0] <= box[2] and box[1] <= pt[1] <= box[3]
+
+
+def _dedupe_spatial_items(items: list[dict[str, Any]], iou_thresh: float = 0.45) -> list[dict[str, Any]]:
+    """Keep highest-confidence detection when two polygons/boxes overlap the exact same object."""
+    kept: list[dict[str, Any]] = []
+    for cand in sorted(items, key=lambda d: float(d.get("confidence", 0.5)), reverse=True):
+        if any(_bbox_iou(cand.get("bbox"), k.get("bbox")) > iou_thresh for k in kept):
+            continue
+        kept.append(cand)
+    return kept
+
+
+def _classify_schema_check_skip(raw: Any) -> bool:
+    return bool(raw is True or str(raw).strip().lower() == "true")
+
+
 def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedItem:
     cat = _normalize_category(raw.get("category"))
     meta = CATEGORY_META[cat.value]
@@ -452,8 +485,8 @@ class WasteService:
                     }
                 )
             if results:
-                results.sort(key=lambda d: d["confidence"], reverse=True)
-                top = results[:12]
+                results = _dedupe_spatial_items(results, iou_thresh=0.45)
+                top = results[:10]
                 poly_cnt = sum(1 for r in top if r.get("polygon"))
                 self.last_roboflow_status = f"{status}:items={len(top)}:poly={poly_cnt}"
                 logger.info("Roboflow segmentation succeeded: %s", self.last_roboflow_status)
@@ -580,10 +613,97 @@ class WasteService:
                 created_at=utcnow(),
             )
 
+        vlm_items = detect_json.get("detected", [])[:10]
+
         if rf_items:
-            detected_list = rf_items
+            # HYBRID FUSION: keep Roboflow's pixel-exact polygon masks, BUT ask Vision VLM to verify
+            # the TRUE item name & material inside each polygon (TACO labels are often noisy, e.g.,
+            # calling a chips packet 'Drink can' or a styrofoam tray 'Aluminium foil'!).
+            regions_desc = [
+                {
+                    "id": i + 1,
+                    "bbox_pct": r.get("bbox"),
+                    "center_pct": r.get("point"),
+                    "rough_hint": r.get("item_name"),
+                }
+                for i, r in enumerate(rf_items)
+            ]
+            relabel_prompt = (
+                "Look directly at the actual pixels inside each numbered bounding box `[x1, y1, x2, y2]` "
+                "(0..100% of image width/height) and identify the TRUE waste object shown there.\n"
+                "Do NOT blindly trust `rough_hint` — TACO segmentation models often mislabel snack packets as "
+                "'Drink can' and white styrofoam trays as 'Aluminium foil' or 'Plastic film'!\n"
+                f"Regions:\n{json.dumps(regions_desc)}\n\n"
+                "For each region ID:\n"
+                "- Return the accurate short English `item_name` (e.g., 'Chips / snack wrapper', 'White styrofoam food tray', 'Plastic carry bag', 'Clear plastic bottle', 'Leftover rice / food scraps').\n"
+                "- Return exact `material` (plastic, paper, metal, glass, organic, e-waste, hazardous, mixed).\n"
+                "- Return brief `condition` (clean, dry, food-stained, greasy, dirty, crushed, foil-lined, multi-layer).\n"
+                "- Set `skip: true` ONLY if the box shows background ground/dirt, a living animal (bird/person/pet), or a clean tool (knife/table).\n"
+                'Return ONLY valid JSON: {"regions": [{"id": int, "item_name": str, "material": str, "condition": str, "skip": bool}]}'
+            )
+            try:
+                raw_relabel = llm_service.analyze_image(
+                    image_bytes,
+                    mime_type,
+                    relabel_prompt,
+                    system_prompt=(
+                        "You are a precise computer-vision verification expert. Trust ONLY the actual pixels "
+                        "inside each box coordinates, never noisy rough hints."
+                    ),
+                    max_tokens=900,
+                    trace_name="vision-relabel-polygons",
+                )
+                relabel_map = {
+                    int(row["id"]): row
+                    for row in (extract_json(raw_relabel).get("regions") or [])
+                    if isinstance(row, dict) and str(row.get("id", "")).isdigit()
+                }
+            except Exception as exc:
+                logger.warning("Polygon relabel skipped (keeping original labels): %s", exc)
+                relabel_map = {}
+
+            fused_items: list[dict[str, Any]] = []
+            for i, r in enumerate(rf_items):
+                info = relabel_map.get(i + 1)
+                if info and _classify_schema_check_skip(info.get("skip")):
+                    continue
+                if info:
+                    new_name = str(info.get("item_name") or "").strip()
+                    new_mat = str(info.get("material") or "").strip()
+                    new_cond = str(info.get("condition") or "").strip()
+                    if new_name:
+                        r["item_name"] = new_name
+                    if new_mat:
+                        r["material"] = new_mat
+                    if new_cond:
+                        r["condition"] = new_cond
+                fused_items.append(r)
+
+            # Merge any distinct waste category/object found by Vision Pass 1 that Roboflow MISSED
+            # (e.g., huge Organic food scraps mound, cardboard box, glass bottle, battery, etc.)
+            for vi in vlm_items:
+                if len(fused_items) >= 12:
+                    break
+                v_name = str(vi.get("item_name") or "").strip().lower()
+                if not v_name:
+                    continue
+                overlaps_existing = any(
+                    _bbox_iou(vi.get("bbox"), f.get("bbox")) > 0.35
+                    or _point_in_bbox(vi.get("point"), f.get("bbox"))
+                    for f in fused_items
+                )
+                same_name_exists = any(
+                    str(f.get("item_name") or "").strip().lower() == v_name
+                    for f in fused_items
+                )
+                if not overlaps_existing and not same_name_exists:
+                    merged = dict(vi)
+                    merged.setdefault("confidence", 0.72)
+                    fused_items.append(merged)
+
+            detected_list = fused_items if fused_items else vlm_items
         else:
-            detected_list = detect_json.get("detected", [])[:10]
+            detected_list = vlm_items
         rag_query = " ".join(
             f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
             for d in detected_list

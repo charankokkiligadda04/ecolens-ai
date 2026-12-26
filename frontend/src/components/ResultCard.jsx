@@ -180,12 +180,12 @@ function CroppedItemThumb({ src, bbox, polygon, itemName, material, category, is
 
 const GROUP_META = {
   plastic: { color: "#EC4899", border: "#F472B6", bg: "#FDF2F8" },
-  metal: { color: "#16A34A", border: "#4ADE80", bg: "#F0FDF4" },
+  organic: { color: "#16A34A", border: "#4ADE80", bg: "#F0FDF4" },
+  metal: { color: "#2563EB", border: "#60A5FA", bg: "#EFF6FF" },
   paper: { color: "#7C3AED", border: "#A78BFA", bg: "#F5F3FF" },
   glass: { color: "#EA580C", border: "#FB923C", bg: "#FFF7ED" },
-  organic: { color: "#0D9488", border: "#2DD4BF", bg: "#F0FDFA" },
   electronic: { color: "#D97706", border: "#FBBF24", bg: "#FFFBEB" },
-  hazardous: { color: "#1E3A8A", border: "#60A5FA", bg: "#EFF6FF" },
+  hazardous: { color: "#DC2626", border: "#F87171", bg: "#FEF2F2" },
   other: { color: "#475569", border: "#94A3B8", bg: "#F8FAFC" },
 };
 
@@ -329,7 +329,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                         className="h-2.5 w-2.5 rounded-full ring-1 ring-white shadow-sm"
                         style={{ backgroundColor: gm.color }}
                       />
-                      {t[`grp_${gk}`] || gk}
+                      {t[`grp_${gk}`] || gk} ({grouped[gk].length})
                     </span>
                   );
                 })}
@@ -362,9 +362,9 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                         key={`poly-${idx}`}
                         points={pts}
                         fill={gm.color}
-                        fillOpacity={dimmed ? 0.12 : active ? 0.5 : 0.34}
+                        fillOpacity={dimmed ? 0.1 : active ? 0.5 : 0.3}
                         stroke={active ? "#ffffff" : gm.color}
-                        strokeWidth={active ? 0.9 : 0.55}
+                        strokeWidth={active ? 1.0 : 0.65}
                         strokeLinejoin="round"
                         onClick={() => handleCardClick(idx)}
                         onMouseEnter={() => onSelect(idx)}
@@ -383,6 +383,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                 const active = selectedIdx === idx;
                 const dimmed = selectedIdx !== null && !active;
                 const hasPoly = Array.isArray(item.polygon) && item.polygon.length >= 3;
+                const anyPoly = items.some((it) => Array.isArray(it.polygon) && it.polygon.length >= 3);
 
                 let cx = null;
                 let cy = null;
@@ -409,15 +410,19 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                       opacity: dimmed ? 0.35 : 1,
                     }}
                     className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-110 focus:outline-none ${
-                      hasPoly ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]" : "h-7 w-7 rounded-full text-xs"
+                      hasPoly
+                        ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]"
+                        : anyPoly
+                        ? "gap-1 rounded-full px-2 py-0.5 text-[10px]"
+                        : "h-7 w-7 rounded-full text-xs"
                     } ${active ? "z-30 scale-115 ring-4 ring-white" : "z-20"}`}
                   >
                     <span>{idx + 1}</span>
-                    {hasPoly && (
-                      <span className="max-w-[78px] truncate font-bold leading-none">
+                    {anyPoly ? (
+                      <span className="max-w-[92px] truncate font-bold leading-none">
                         {item.item_name}
                       </span>
-                    )}
+                    ) : null}
                   </button>
                 );
               })}
@@ -472,7 +477,13 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                 ? "grid-cols-1 sm:grid-cols-2"
                 : entries.length === 3
                 ? "grid-cols-1 sm:grid-cols-3"
-                : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+                : entries.length === 4
+                ? "grid-cols-2 lg:grid-cols-4"
+                : entries.length === 5
+                ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                : entries.length === 6
+                ? "grid-cols-2 sm:grid-cols-3"
+                : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4";
             return (
               <div
                 key={gk}
