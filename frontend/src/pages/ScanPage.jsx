@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api/client";
+import { CameraModal } from "../components/CameraModal";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InfoModal } from "../components/InfoModal";
 import { ResultCard } from "../components/ResultCard";
@@ -48,6 +49,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
   const [loading, setLoading] = useState(false);
   const [slowNote, setSlowNote] = useState(false);
   const [error, setError] = useState(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const slowTimerRef = useRef(null);
@@ -247,7 +249,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    cameraInputRef.current?.click();
+                    setCameraOpen(true);
                   }}
                   className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white/95 px-5 py-2.5 text-xs font-bold text-emerald-900 shadow-sm transition hover:scale-105 hover:bg-emerald-50 active:scale-95"
                 >
@@ -521,6 +523,14 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
           setModalInfo(null);
           if (tab && onNavigate) onNavigate(tab, sub);
         }}
+      />
+
+      <CameraModal
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onCapture={handlePickFile}
+        onFallback={() => cameraInputRef.current?.click()}
+        title={t.takePhotoBtn}
       />
     </div>
   );
