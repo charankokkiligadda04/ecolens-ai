@@ -82,10 +82,53 @@ npm test
 npm run build
 ```
 
-## Monitoring (Prometheus + Grafana)
+## Monitoring & Observability (Prometheus + Grafana)
 
-1. Point `monitoring/prometheus.yml` at your backend `/metrics` endpoint (local `127.0.0.1:8000` or live `ecolens-ai-vq66.onrender.com`).
-2. Import `monitoring/grafana-dashboard.json` into Grafana to view the 5-panel dashboard (request rate, latency, error rate, active metrics, and LLM tracing).
+EcoLens AI tracks real-time backend health, API traffic, error rates, and Groq LLM usage using **Prometheus** and **Grafana**:
+
+- **Live Public Raw Metrics:** https://ecolens-ai-vq66.onrender.com/metrics
+
+```text
+EcoLens AI Backend (/metrics) ──▶ Prometheus (scrapes every 15s) ──▶ Grafana (5-panel dashboard)
+      [Counts Metrics]                [Stores Time-Series]             [Visualizes Graphs]
+```
+
+### How It Works
+- **FastAPI Backend (`/metrics`)** exposes lightweight counters and histograms for HTTP requests, Groq LLM latency, input/output token counts, and error totals.
+- **Prometheus** (`monitoring/prometheus.yml`) scrapes `https://ecolens-ai-vq66.onrender.com/metrics` every **15 seconds**, verifies the backend is `UP`, and stores historical time-series data.
+- **Grafana** (`monitoring/grafana-dashboard.json`) connects to Prometheus and visualizes those metrics on a **5-panel real-time dashboard**.
+
+### 5-Panel Dashboard Metrics & Queries
+
+| Panel | PromQL Query | Purpose |
+| :--- | :--- | :--- |
+| **Requests per second** | `sum(rate(http_requests_total[5m]))` | Live user & API traffic |
+| **Server errors per second (5xx)** | `sum(rate(http_requests_total{status=~"5..|5xx"}[5m])) or vector(0)` | Backend crashes/errors (`0` = healthy) |
+| **LLM time, 95th percentile (s)** | `histogram_quantile(0.95, sum by (le) (rate(llm_request_duration_seconds_bucket[5m])))` | Groq AI response speed |
+| **Tokens per hour** | `sum by (type) (increase(llm_tokens_total[1h])) or vector(0)` | Input vs Output AI token consumption |
+| **LLM errors per hour** | `sum by (status) (increase(llm_errors_total[1h])) or vector(0)` | Groq `429` rate-limit / failure count |
+
+### Live Screenshots
+
+**Prometheus Scrape Target (`ecolens-backend-render` — `1/1 UP`):**
+
+![Prometheus Targets](diagrams/prometheus-targets.png)
+
+**Grafana Connected to Prometheus (Live Metrics):**
+
+![Grafana Live Metrics](diagrams/grafana-metrics.jpg)
+
+### Run Monitoring Locally
+
+> Note: Prometheus (`localhost:9090`) and Grafana (`localhost:3000`) run locally for monitoring; the raw backend metrics endpoint (`/metrics`) is publicly accessible 24/7 on Render.
+
+1. Start Prometheus:
+   ```powershell
+   prometheus.exe --config.file=monitoring/prometheus.yml
+   ```
+   Confirm `ecolens-backend-render` shows **`UP`** under **Status → Target health** (`http://localhost:9090/targets`).
+2. Start/open Grafana (`http://localhost:3000`), add Prometheus (`http://localhost:9090`) as a data source, and import `monitoring/grafana-dashboard.json`.
+3. Send a scan or chat request on the live app — within **15 seconds**, live metrics and curves update automatically.
 
 ## Environment Variables (Summary)
 
