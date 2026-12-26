@@ -82,8 +82,8 @@ export function resolveSpecificItemKey(itemName = "", material = "", category = 
   if (/milk pouch|milk bag|milk packet/.test(s)) return "milk_pouch";
   if (/carry bag|plastic bag|shopping bag|polythene|cover|covers|\bbag\b|\bbags\b/.test(s)) return "plastic_bag";
   if (/cutlery|spoon|fork|knife|straw|straws/.test(s)) return "cutlery";
-  if (/plastic box|container|tub|tray|food box|takeaway/.test(s)) return "plastic_box";
-  if (/cup|cups|styrofoam|thermocol|foam/.test(s)) return "plastic_cup";
+  if (/plastic box|container|tub|tray|food box|takeaway|styrofoam|thermocol|foam/.test(s)) return "plastic_box";
+  if (/cup|cups|bowl|bowls/.test(s)) return "plastic_cup";
   if (/cap\b|caps\b|lid\b|lids\b/.test(s)) return "bottle_cap";
   if (/bottle|pet\b|hdpe|soda bottle|water bottle|jug/.test(s) && !/glass/.test(s)) return "plastic_bottle";
 
@@ -248,29 +248,31 @@ export function ItemIllustration({ itemKey = "plastic_bottle", itemName = "", cl
 
     case "plastic_box":
     case "plastic_cup": {
-      const c = detectColorPalette(itemName, "yellow");
+      const c = detectColorPalette(itemName, "white");
       return (
         <svg viewBox="0 0 96 80" className={className} fill="none">
           <defs>
             <linearGradient id={`box-${uid}`} x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor={c.hi} />
-              <stop offset="50%" stopColor={c.fill} />
+              <stop offset="55%" stopColor={c.fill} />
               <stop offset="100%" stopColor={c.dark} />
             </linearGradient>
           </defs>
           <ellipse cx="48" cy="70" rx="28" ry="4" fill="#0F172A" opacity="0.13" />
           {itemKey === "plastic_box" ? (
             <>
-              <path d="M20 34h56l-5 30c-1 4-4 6-8 6H33c-4 0-7-2-8-6l-5-30Z" fill={`url(#box-${uid})`} stroke={c.dark} strokeWidth="1.8" />
-              <rect x="16" y="25" width="64" height="10" rx="4" fill={c.mid} stroke={c.dark} strokeWidth="1.8" />
-              <path d="M24 30h48" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-              <path d="M28 42l3 20" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.45" />
+              {/* Clean clamshell food container / styrofoam tray */}
+              <path d="M16 36h64l-6 26c-1 4-4 6-8 6H30c-4 0-7-2-8-6l-6-26Z" fill={`url(#box-${uid})`} stroke={c.dark} strokeWidth="1.8" />
+              <path d="M14 34c1-11 6-16 14-16h40c8 0 13 5 14 16H14Z" fill={c.hi} stroke={c.dark} strokeWidth="1.8" />
+              <path d="M15 35h66" stroke={c.dark} strokeWidth="2.2" />
+              <path d="M35 45v16M61 45v16" stroke={c.dark} strokeWidth="1.3" opacity="0.45" />
+              <rect x="42" y="38" width="12" height="3" rx="1.5" fill={c.dark} opacity="0.35" />
             </>
           ) : (
             <>
-              <path d="M30 16h36l-6 50c0 3-3 5-6 5H42c-3 0-6-2-6-5l-6-50Z" fill={`url(#box-${uid})`} stroke={c.dark} strokeWidth="1.8" />
-              <ellipse cx="48" cy="16" rx="18" ry="4.5" fill={c.hi} stroke={c.dark} strokeWidth="1.8" />
-              <path d="M37 26l3 34" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
+              <path d="M26 20h44l-6 44c0 4-4 6-8 6H40c-4 0-8-2-8-6l-6-44Z" fill={`url(#box-${uid})`} stroke={c.dark} strokeWidth="1.8" />
+              <ellipse cx="48" cy="20" rx="22" ry="5" fill={c.hi} stroke={c.dark} strokeWidth="1.8" />
+              <path d="M35 30l3 30" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
             </>
           )}
         </svg>
@@ -494,10 +496,31 @@ export function ItemIllustration({ itemKey = "plastic_bottle", itemName = "", cl
     case "food_scraps":
       return (
         <svg viewBox="0 0 96 80" className={className} fill="none">
-          <ellipse cx="48" cy="70" rx="28" ry="4" fill="#0F172A" opacity="0.14" />
-          <circle cx="34" cy="46" r="17" fill="#EF4444" stroke="#991B1B" strokeWidth="2" />
-          <circle cx="62" cy="48" r="15" fill="#22C55E" stroke="#15803D" strokeWidth="2" />
-          <path d="M34 26c8-14 26-12 28 5-10 9-24 9-28-5Z" fill="#FACC15" stroke="#A16207" strokeWidth="2" />
+          <defs>
+            <linearGradient id={`fs-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FCD34D" />
+              <stop offset="55%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#B45309" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="48" cy="69" rx="34" ry="5" fill="#0F172A" opacity="0.14" />
+          {/* Realistic organic food scraps / leftover rice & veg mound */}
+          <path
+            d="M14 66c3-22 16-40 34-40s31 18 34 40c-12 4-56 4-68 0Z"
+            fill={`url(#fs-${uid})`}
+            stroke="#92400E"
+            strokeWidth="1.8"
+          />
+          {/* Rice & grain texture bits */}
+          <ellipse cx="34" cy="49" rx="4" ry="2" transform="rotate(-18 34 49)" fill="#FEF3C7" />
+          <ellipse cx="48" cy="39" rx="4.5" ry="2" transform="rotate(14 48 39)" fill="#FEF3C7" />
+          <ellipse cx="60" cy="47" rx="4" ry="2" transform="rotate(-10 60 47)" fill="#FEF3C7" />
+          <ellipse cx="44" cy="58" rx="4.5" ry="2" transform="rotate(8 44 58)" fill="#FEF9C3" />
+          {/* Veggie scrap accents */}
+          <circle cx="38" cy="40" r="3.5" fill="#EF4444" />
+          <circle cx="56" cy="56" r="3.8" fill="#16A34A" />
+          <path d="M62 60c6-6 12-5 14 2-6 4-11 3-14-2Z" fill="#22C55E" stroke="#15803D" strokeWidth="1.2" />
+          <path d="M22 61c4-7 10-7 13-1-4 4-9 4-13 1Z" fill="#EA580C" />
         </svg>
       );
 

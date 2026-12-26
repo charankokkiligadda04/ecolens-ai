@@ -74,7 +74,11 @@ def _apply_strict_bin_override(
     english_hint: str,
     lang: str,
 ) -> dict[str, Any]:
-    """Deterministic safety-net rules so obvious items NEVER get misclassified into the wrong bin."""
+    """Deterministic safety-net rules so obvious items NEVER get misclassified into the wrong bin.
+
+    IMPORTANT: Keep `english_hint` to item name + material (NOT contamination condition text like
+    'contaminated with food scraps') so dirty plastic cups/bowls are NEVER forced into biodegradable!
+    """
     hint = f"{english_hint} {raw_item.get('item_name', '')} {raw_item.get('material', '')}".lower()
     # Electronic / e-waste (highest priority safety rule)
     ewaste_terms = (
@@ -99,7 +103,7 @@ def _apply_strict_bin_override(
         raw_item["category"] = "hazardous"
         return raw_item
 
-    # Non-recyclable residual (common LLM mistake: putting wrappers/cutlery/straws/ceramic in recyclable!)
+    # Non-recyclable residual (common LLM mistake: putting wrappers/cutlery/straws/styrofoam in recyclable!)
     residual_terms = (
         "snack wrapper", "chips wrapper", "chip bag", "multi-layer", "multilayer",
         "foil wrapper", "foil-lined", "candy wrapper", "chocolate wrapper",
@@ -113,6 +117,15 @@ def _apply_strict_bin_override(
     )
     if any(t in hint for t in residual_terms):
         raw_item["category"] = "residual"
+        return raw_item
+
+    # Never force packaging/containers/plastic/paper/metal/glass into biodegradable!
+    non_bio_markers = (
+        "plastic", "styrofoam", "thermocol", "foam", "cup", "cups", "bowl", "bowls",
+        "container", "tray", "plate", "bottle", "bag", "wrapper", "packaging",
+        "cardboard", "paper", "box", "can", "metal", "glass", "ceramic", "foil",
+    )
+    if any(m in hint for m in non_bio_markers):
         return raw_item
 
     # Pure organic / biodegradable food scraps
@@ -317,6 +330,61 @@ class WasteService:
                 unique.append(c)
         return unique
 
+    def _roboflow_post(
+        self, model_id: str, api_key: str, b64_str: str
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Try Roboflow Serverless payload variants (raw base64 form-urlencoded first, then JSON)."""
+        encoded_key = urllib.parse.quote(api_key, safe="")
+        attempts = [
+            (
+                "raw_b64",
+                f"https://serverless.roboflow.com/{model_id}?api_key={encoded_key}&confidence=0.22&overlap=0.45&format=json",
+                b64_str.encode("utf-8"),
+                {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+            ),
+            (
+                "json_val",
+                f"https://serverless.roboflow.com/{model_id}?confidence=0.22&overlap=0.45&format=json",
+                json.dumps({"image": {"type": "base64", "value": b64_str}}).encode("utf-8"),
+                {
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                    "Accept": "application/json",
+                },
+            ),
+            (
+                "detect_raw",
+                f"https://detect.roboflow.com/{model_id}?api_key={encoded_key}&confidence=22&overlap=45&format=json",
+                b64_str.encode("utf-8"),
+                {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+            ),
+        ]
+        last_err = "no_attempt"
+        for mode, url, body, headers in attempts:
+            try:
+                req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=14) as resp:
+                    return json.loads(resp.read().decode("utf-8")), f"ok:{mode}:{model_id}"
+            except urllib.error.HTTPError as exc:
+                raw_snip = ""
+                try:
+                    raw_snip = exc.read().decode("utf-8", errors="ignore")
+                except Exception:
+                    pass
+                # Never leak API key in status/logs
+                if api_key:
+                    raw_snip = raw_snip.replace(api_key, "***")
+                snip = " ".join(raw_snip.split())[:110]
+                last_err = f"http_{exc.code}:{mode}:{model_id}:{snip}"
+                logger.warning("Roboflow %s failed (%s)", model_id, last_err)
+                # Don't waste time retrying alternate payload formats on 404 (wrong model ID)
+                if exc.code == 404:
+                    break
+            except Exception as exc:
+                last_err = f"err:{mode}:{model_id}:{type(exc).__name__}"
+                logger.warning("Roboflow %s error: %s", model_id, exc)
+        return None, last_err
+
     def _detect_with_roboflow(self, image_bytes: bytes) -> list[dict[str, Any]]:
         """Optional free Roboflow Serverless instance segmentation (exact pixel polygons, 0 Render RAM)."""
         if not settings.roboflow_configured:
@@ -325,97 +393,72 @@ class WasteService:
 
         api_key = settings.roboflow_api_key.strip()
         b64_str = base64.b64encode(image_bytes).decode("ascii")
-        json_body = json.dumps({"image": {"type": "base64", "value": b64_str}}).encode("utf-8")
         last_err = "no_predictions"
 
         for model_id in self._roboflow_model_candidates():
-            try:
-                url = (
-                    f"https://serverless.roboflow.com/{model_id}"
-                    "?confidence=0.22&overlap=0.45&format=json"
-                )
-                req = urllib.request.Request(
-                    url,
-                    data=json_body,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {api_key}",
-                        "Accept": "application/json",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
+            payload, status = self._roboflow_post(model_id, api_key, b64_str)
+            if payload is None:
+                last_err = status
+                continue
 
-                img_meta = payload.get("image") or {}
-                iw = float(img_meta.get("width") or 0)
-                ih = float(img_meta.get("height") or 0)
-                preds = payload.get("predictions") or []
-                if not iw or not ih or not preds:
-                    last_err = f"empty:{model_id}"
+            img_meta = payload.get("image") or {}
+            iw = float(img_meta.get("width") or 0)
+            ih = float(img_meta.get("height") or 0)
+            preds = payload.get("predictions") or []
+            if not iw or not ih or not preds:
+                last_err = f"empty:{model_id}"
+                continue
+
+            results: list[dict[str, Any]] = []
+            for p in preds:
+                cx = float(p.get("x", 0))
+                cy = float(p.get("y", 0))
+                pw = float(p.get("width", 0))
+                ph = float(p.get("height", 0))
+                if pw < 8 or ph < 8:
                     continue
+                x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
+                y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
+                x2 = max(0.0, min(100.0, (cx + pw / 2) / iw * 100))
+                y2 = max(0.0, min(100.0, (cy + ph / 2) / ih * 100))
+                pt = [
+                    round(max(2.0, min(98.0, cx / iw * 100)), 1),
+                    round(max(2.0, min(98.0, cy / ih * 100)), 1),
+                ]
 
-                results: list[dict[str, Any]] = []
-                for p in preds:
-                    cx = float(p.get("x", 0))
-                    cy = float(p.get("y", 0))
-                    pw = float(p.get("width", 0))
-                    ph = float(p.get("height", 0))
-                    if pw < 8 or ph < 8:
-                        continue
-                    x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
-                    y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
-                    x2 = max(0.0, min(100.0, (cx + pw / 2) / iw * 100))
-                    y2 = max(0.0, min(100.0, (cy + ph / 2) / ih * 100))
-                    pt = [
-                        round(max(2.0, min(98.0, cx / iw * 100)), 1),
-                        round(max(2.0, min(98.0, cy / ih * 100)), 1),
-                    ]
-
-                    raw_pts = p.get("points") or []
-                    poly: list[list[float]] | None = None
-                    if isinstance(raw_pts, list) and len(raw_pts) >= 3:
-                        poly = [
-                            [
-                                round(max(0.0, min(100.0, float(qp["x"]) / iw * 100)), 1),
-                                round(max(0.0, min(100.0, float(qp["y"]) / ih * 100)), 1),
-                            ]
-                            for qp in raw_pts
-                            if isinstance(qp, dict) and "x" in qp and "y" in qp
+                raw_pts = p.get("points") or []
+                poly: list[list[float]] | None = None
+                if isinstance(raw_pts, list) and len(raw_pts) >= 3:
+                    poly = [
+                        [
+                            round(max(0.0, min(100.0, float(qp["x"]) / iw * 100)), 1),
+                            round(max(0.0, min(100.0, float(qp["y"]) / ih * 100)), 1),
                         ]
-                        if len(poly) < 3:
-                            poly = None
+                        for qp in raw_pts
+                        if isinstance(qp, dict) and "x" in qp and "y" in qp
+                    ]
+                    if len(poly) < 3:
+                        poly = None
 
-                    results.append(
-                        {
-                            "item_name": str(p.get("class") or "waste item").replace("_", " "),
-                            "material": "detected",
-                            "condition": "visible in photo",
-                            "bbox": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
-                            "point": pt,
-                            "polygon": poly,
-                            "confidence": round(float(p.get("confidence", 0.7)), 2),
-                        }
-                    )
-                if results:
-                    results.sort(key=lambda d: d["confidence"], reverse=True)
-                    top = results[:12]
-                    poly_cnt = sum(1 for r in top if r.get("polygon"))
-                    self.last_roboflow_status = f"ok:{model_id}:items={len(top)}:poly={poly_cnt}"
-                    logger.info("Roboflow segmentation succeeded: %s", self.last_roboflow_status)
-                    return top
-                last_err = f"filtered_empty:{model_id}"
-            except urllib.error.HTTPError as exc:
-                body_snip = ""
-                try:
-                    body_snip = exc.read().decode("utf-8", errors="ignore")[:180]
-                except Exception:
-                    pass
-                last_err = f"http_{exc.code}:{model_id}"
-                logger.warning("Roboflow %s failed (%s): %s", model_id, exc.code, body_snip)
-            except Exception as exc:
-                last_err = f"err:{model_id}:{type(exc).__name__}"
-                logger.warning("Roboflow %s error: %s", model_id, exc)
+                results.append(
+                    {
+                        "item_name": str(p.get("class") or "waste item").replace("_", " "),
+                        "material": "detected",
+                        "condition": "visible in photo",
+                        "bbox": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
+                        "point": pt,
+                        "polygon": poly,
+                        "confidence": round(float(p.get("confidence", 0.7)), 2),
+                    }
+                )
+            if results:
+                results.sort(key=lambda d: d["confidence"], reverse=True)
+                top = results[:12]
+                poly_cnt = sum(1 for r in top if r.get("polygon"))
+                self.last_roboflow_status = f"{status}:items={len(top)}:poly={poly_cnt}"
+                logger.info("Roboflow segmentation succeeded: %s", self.last_roboflow_status)
+                return top
+            last_err = f"filtered_empty:{model_id}"
 
         self.last_roboflow_status = f"fallback:{last_err}"
         return []
@@ -580,7 +623,7 @@ class WasteService:
             eng_hint = ""
             if idx < len(detected_list):
                 d = detected_list[idx]
-                eng_hint = f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
+                eng_hint = f"{d.get('item_name', '')} {d.get('material', '')}"
                 if d.get("polygon"):
                     # Keep exact Roboflow geometry so polygons, boxes & dots align 1:1 with the photo
                     it["polygon"] = d["polygon"]
