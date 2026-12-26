@@ -116,13 +116,20 @@ EcoLens AI Backend (/metrics) ──▶ Prometheus (scrapes every 15s) ──▶
 
 ### Live Screenshots
 
-**Prometheus Scrape Target (`ecolens-backend-render` — `1/1 UP`):**
+**1. Prometheus Scrape Target (`ecolens-backend-render` — `1/1 UP`):**
+*Confirms Prometheus is actively scraping live metrics from our Render backend every 15 seconds.*
 
 ![Prometheus Targets](diagrams/prometheus-targets.png)
 
-**Grafana Connected to Prometheus (Live Metrics):**
+**2. Prometheus Live Query (`llm_tokens_total`):**
+*Real token consumption collected directly from Render (`51,444` input tokens & `16,362` output tokens, query loaded in `6ms`).*
 
-![Grafana Live Metrics](diagrams/grafana-metrics.jpg)
+![Prometheus Query llm_tokens_total](diagrams/prometheus-query.png)
+
+**3. Grafana 5-Panel Live Dashboard:**
+*All 5 real-time panels tracking live RPS (`~0.1`), server errors (`0`), LLM p95 latency (`~3.7s`), tokens/hour (`input` vs `output`), and LLM errors (`0`).*
+
+![Grafana 5-Panel Live Dashboard](diagrams/grafana-dashboard.png)
 
 ### Run Monitoring Locally
 
