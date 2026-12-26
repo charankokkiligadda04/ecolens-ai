@@ -55,6 +55,23 @@ ecolens-ai/
 
 
 
+## Database (MongoDB Atlas — `waste_assistant`)
+
+EcoLens AI persists all user accounts, scan results, chats, plans, posters, and quiz records on **MongoDB Atlas (Free M0, AWS Mumbai `ap-south-1`)** with strict per-user isolation indexed by `(client_id, created_at)`:
+
+| Collection | Live Docs | Indexes | Purpose |
+| :--- | ---: | ---: | :--- |
+| **`users`** | 4 | 2 | Registered accounts (`name`, unique `email`, bcrypt password hash) |
+| **`client_profiles`** | 8 | 2 | User language preference & activity timestamps |
+| **`classifications`** | 104 | 2 | Image & text scan results (`items`, `category`, `bin_label`, `polygon`, `rag_sources`, `ai_model`) |
+| **`chat_sessions`** | 5 | 2 | Multi-turn Eco-Chat & Voice conversation history |
+| **`household_plans`** | 1 | 2 | Saved personalized household waste plans |
+| **`posters`** | 6 | 2 | Saved AI Awareness Poster Studio records |
+| **`quiz_attempts`** | 2 | 2 | User quiz scores, answers & timestamps |
+| **`quiz_cache`** | 3 | 1 | Cached generated quiz questions (saves LLM tokens) |
+
+![MongoDB Atlas waste_assistant Collections](diagrams/mongodb-collections.png)
+
 ## Monitoring & Observability (Prometheus + Grafana)
 
 EcoLens AI tracks real-time backend health, API traffic, error rates, and Groq LLM usage using **Prometheus** and **Grafana**:
