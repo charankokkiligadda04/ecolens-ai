@@ -1,5 +1,11 @@
 # EcoLens AI — Smart Waste Segregation & Recycling Assistant
 
+[![Live App](https://img.shields.io/badge/Live%20App-Vercel-16a34a?style=for-the-badge&logo=vercel&logoColor=white)](https://ecolens-ai-six.vercel.app)
+[![Backend API](https://img.shields.io/badge/Backend%20API-Render-0ea5e9?style=for-the-badge&logo=render&logoColor=white)](https://ecolens-ai-vq66.onrender.com/health)
+[![Prometheus Metrics](https://img.shields.io/badge/Metrics-Prometheus-e6522c?style=for-the-badge&logo=prometheus&logoColor=white)](https://ecolens-ai-vq66.onrender.com/metrics)
+
+> **Try the Live Website:** https://ecolens-ai-six.vercel.app
+
 AI-powered waste segregation and recycling assistant combining **Computer Vision**, **RAG**, **Groq Cloud LLMs**, **MongoDB Atlas**, **Langfuse Cloud Tracing**, **Prometheus + Grafana**, and a **5-Language Eco-Chatbot with Voice Assistance**.
 
 ## Live Deployment
