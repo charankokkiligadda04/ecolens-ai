@@ -2,10 +2,11 @@
  * Client-side image compression before upload.
  * Keeps uploads fast and dramatically reduces Groq free-tier token usage!
  */
-export async function compressImageFile(file, maxDimension = 1024, quality = 0.84) {
+export async function compressImageFile(file, maxDimension = 1280, quality = 0.88) {
   if (!file || !file.type.startsWith("image/")) return file;
-  // Skip tiny images (< 180 KB)
-  if (file.size < 180 * 1024) return file;
+  const standardMime = ["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase());
+  // Always convert non-standard image formats (like .avif) to JPEG so Vision APIs accept them!
+  if (standardMime && file.size < 180 * 1024) return file;
 
   return new Promise((resolve) => {
     const img = new Image();
@@ -13,16 +14,18 @@ export async function compressImageFile(file, maxDimension = 1024, quality = 0.8
     img.onload = () => {
       URL.revokeObjectURL(url);
       let { width, height } = img;
-      if (width <= maxDimension && height <= maxDimension) {
+      if (standardMime && width <= maxDimension && height <= maxDimension) {
         resolve(file);
         return;
       }
-      if (width > height) {
-        height = Math.round((height * maxDimension) / width);
-        width = maxDimension;
-      } else {
-        width = Math.round((width * maxDimension) / height);
-        height = maxDimension;
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
       }
       const canvas = document.createElement("canvas");
       canvas.width = width;

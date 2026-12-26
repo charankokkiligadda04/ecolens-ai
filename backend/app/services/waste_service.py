@@ -152,24 +152,36 @@ def _apply_strict_bin_override(
         raw_item["category"] = "residual"
         return raw_item
 
-    # Never force packaging/containers/plastic/paper/metal/glass into biodegradable!
-    non_bio_markers = (
+    # Check organic item_name directly FIRST when the item itself is obviously food/plant matter
+    # (prevents Pass 2 accidentally writing material="plastic" and blocking Apple core -> biodegradable!)
+    item_name_low = str(raw_item.get("item_name") or "").lower()
+    explicit_bio_names = (
+        "banana peel", "fruit peel", "vegetable peel", "apple core", "pear core",
+        "food scrap", "onion skin", "tea leaf", "tea leaves", "coffee ground",
+        "egg shell", "eggshell", "cooked rice", "biryani", "leftover food",
+        "leftover rice", "stale bread", "rotten tomato", "coconut husk",
+        "fallen leaf", "dried leaf", "marigold", "flower waste", "flower petal",
+        "plant stem", "green stem", "grape", "grapes", "dill", "vegetable trimming",
+        "pumpkin peel", "orange peel", "lemon peel", "vegetable scrap", "fruit scrap",
+    )
+    non_bio_name_markers = (
         "plastic", "styrofoam", "thermocol", "foam", "cup", "cups", "bowl", "bowls",
         "container", "tray", "plate", "bottle", "bag", "wrapper", "packaging",
         "cardboard", "paper", "box", "can", "metal", "glass", "ceramic", "foil",
     )
-    if any(m in hint for m in non_bio_markers):
+    if any(t in item_name_low for t in explicit_bio_names) and not any(
+        m in item_name_low for m in non_bio_name_markers
+    ):
+        raw_item["category"] = "biodegradable"
+        raw_item["material_group"] = "organic"
         return raw_item
 
-    # Pure organic / biodegradable food scraps
-    bio_terms = (
-        "banana peel", "fruit peel", "vegetable peel", "food scrap", "apple core",
-        "onion skin", "tea leaf", "tea leaves", "coffee ground", "egg shell",
-        "eggshell", "cooked rice", "biryani", "leftover food", "leftover rice",
-        "stale bread", "rotten tomato", "coconut husk", "fallen leaf", "dried leaf",
-        "marigold", "flower waste", "plant stem", "green stem",
-    )
-    if any(t in hint for t in bio_terms):
+    # Never force packaging/containers/plastic/paper/metal/glass into biodegradable!
+    if any(m in item_name_low for m in non_bio_name_markers):
+        return raw_item
+
+    # Pure organic / biodegradable food scraps (fallback via english_hint)
+    if any(t in hint for t in explicit_bio_names):
         raw_item["category"] = "biodegradable"
         raw_item["material_group"] = "organic"
         return raw_item
@@ -452,7 +464,11 @@ class WasteService:
                 # Serverless REST API expects 2 segments: {project_slug}/{version}
                 cands.append(f"{parts[0]}-{parts[1]}/{parts[2]}")
                 cands.append(f"{parts[1]}/{parts[2]}")
-        for fb in ("taco-trash-annotations-in-context/16", "zotbins-taco-segmentation/1"):
+        for fb in (
+            "taco-trash-annotations-in-context/16",
+            "waste-segmentation-ob1bs/1",
+            "zotbins-taco-segmentation/1",
+        ):
             cands.append(fb)
         # Preserve order while deduplicating
         seen: set[str] = set()
@@ -637,6 +653,14 @@ class WasteService:
             "'Plastic cups / food containers', 'Banana peel / fruit scraps', 'Aluminum soda can', "
             "'Broken glass bottle', 'AA battery', 'Soiled paper / tissue' accurately!\n"
             "Order them from largest/most dominant in the photo to smallest.\n"
+            "- CATEGORY COVERAGE CHECK (VERY IMPORTANT): Before adding multiple plastic items, ALWAYS scan the ENTIRE image for EVERY distinct category present and include at least one representative item for each visible category: "
+            "(1) Organic/food waste (banana peel, apple core, eggshells, leftover rice/biryani, vegetable scraps, flowers, leaves), "
+            "(2) Electronic/e-waste (AA/AAA/lithium batteries, bulbs, chargers, cables, PCBs), "
+            "(3) Glass (bottles, jars, broken glass shards), "
+            "(4) Metal (soda cans, tin cans, crumpled foil), "
+            "(5) Paper/cardboard (boxes, cartons, paper bags, crumpled paper, newspapers), "
+            "(6) Hazardous/medical (syringes, medicines, chemical bottles), "
+            "(7) Plastic/foam (bottles, carry bags, snack wrappers, styrofoam trays, cups, cutlery).\n"
             "- IGNORE non-waste background objects and tools (e.g., clean kitchen knives, chopping boards, tables, floors, hands, walls, credit watermarks) — identify ONLY actual waste/disposable/recyclable items!\n"
             "- For EACH item, give BOTH:\n"
             "- `point: [x, y]` — integer coordinates (0..100% width, height) placing a dot DIRECTLY ON that exact visible item (e.g., center of the bottle, banana peel, can, bag, glass, battery).\n"
@@ -842,15 +866,16 @@ class WasteService:
         rag_chunks = rag_service.search(rag_query)
 
         # Pass 2: RAG-grounded 5-category classification & multilingual disposal guidance
-        # Strip heavy `polygon` arrays before sending to the LLM; Python backfills them directly after Pass 2.
+        # Strip heavy `polygon` arrays and attach stable integer `id`s so reordering NEVER scrambles dots/boxes!
         prompt_detected = [
-            {k: v for k, v in d.items() if k != "polygon"}
-            for d in detected_list
+            {"id": i + 1, **{k: v for k, v in d.items() if k != "polygon"}}
+            for i, d in enumerate(detected_list)
         ]
         classify_prompt = (
-            f"Detected items from user's uploaded photo (preserve EVERY distinct item as its own entry in `items`, keeping the exact order and preserving its `bbox` if provided):\n{prompt_detected}\n\n"
+            f"Detected items from user's uploaded photo (preserve EVERY item with its exact integer `id` as its own entry in `items` — NEVER drop or merge IDs):\n{prompt_detected}\n\n"
             f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
             f"Keep each item's explanation concise (1-2 sentences), disposal_steps short (2-3 steps), and recycling_reuse_tips practical (1-2 tips) so ALL detected items fit cleanly in JSON. "
+            f"Include the matching integer `id` field on every object in `items`. "
             f"If an item is brand new/not directly mentioned in the rules above, apply the closest "
             f"category, contamination, and safety principles faithfully. Write output prose in {lang_label}.\n\n"
             f"{_classification_schema_instructions(lang)}"
@@ -864,16 +889,23 @@ class WasteService:
                 {"role": "user", "content": classify_prompt},
             ],
             json_mode=True,
-            max_tokens=2600,
+            max_tokens=2800,
             trace_name="rag-classify-image",
         )
         cls_json = extract_json(raw_cls)
         raw_items = cls_json.get("items") or []
-        # Backfill bbox/point/polygon & run deterministic safety-net bin verification (works in ALL 5 languages!)
+        # Backfill polygon/bbox/point/material_group by matching stable `id` (falls back to list index if id missing!)
         for idx, it in enumerate(raw_items):
             eng_hint = ""
-            if idx < len(detected_list):
+            d = None
+            raw_id = it.get("id")
+            if raw_id is not None and str(raw_id).strip().isdigit():
+                pos = int(str(raw_id).strip()) - 1
+                if 0 <= pos < len(detected_list):
+                    d = detected_list[pos]
+            if d is None and idx < len(detected_list):
                 d = detected_list[idx]
+            if d is not None:
                 eng_hint = f"{d.get('item_name', '')} {d.get('material', '')}"
                 if d.get("material_group") and not it.get("material_group"):
                     it["material_group"] = d["material_group"]

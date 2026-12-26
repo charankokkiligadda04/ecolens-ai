@@ -88,7 +88,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
     setLoading(true);
     startTimer();
     try {
-      const optimized = await compressImageFile(selectedFile, 1024, 0.84);
+      const optimized = await compressImageFile(selectedFile, 1280, 0.88);
       const res = await api.classifyImage({ file: optimized, language });
       onResultChange(res);
     } catch (err) {
@@ -236,7 +236,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/avif"
                 capture="environment"
                 onChange={(e) => handlePickFile(e.target.files?.[0])}
                 className="hidden"

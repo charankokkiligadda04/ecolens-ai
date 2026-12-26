@@ -343,41 +343,84 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                 className="block max-h-[460px] w-auto max-w-full object-contain"
               />
 
-              {/* Ultralytics-style translucent pixel-exact polygon segmentation mask overlay (when Roboflow returns polygons!) */}
-              {items.some((it) => Array.isArray(it.polygon) && it.polygon.length >= 3) && (
+              {/* Translucent color-coded visual masking overlay:
+                  - Exact Roboflow polygon mask (<polygon>) when available
+                  - Crisp translucent rounded box mask (<rect>) for Vision-localized items like Organic waste, Glass, Paper, or E-Waste that TACO doesn't segment! */}
+              {items.some(
+                (it) =>
+                  (Array.isArray(it.polygon) && it.polygon.length >= 3) ||
+                  (Array.isArray(it.bbox) && it.bbox.length === 4)
+              ) && (
                 <svg
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
                   className="pointer-events-none absolute inset-0 h-full w-full"
                 >
                   {items.map((item, idx) => {
-                    if (!Array.isArray(item.polygon) || item.polygon.length < 3) return null;
                     const gk = resolveGroupKey(item);
                     const gm = GROUP_META[gk] || GROUP_META.other;
                     const active = selectedIdx === idx;
                     const dimmed = selectedIdx !== null && !active;
-                    const pts = item.polygon.map(([px, py]) => `${px},${py}`).join(" ");
-                    return (
-                      <polygon
-                        key={`poly-${idx}`}
-                        points={pts}
-                        fill={gm.color}
-                        fillOpacity={dimmed ? 0.1 : active ? 0.5 : 0.3}
-                        stroke={active ? "#ffffff" : gm.color}
-                        strokeWidth={active ? 1.0 : 0.65}
-                        strokeLinejoin="round"
-                        onClick={() => handleCardClick(idx)}
-                        onMouseEnter={() => onSelect(idx)}
-                        onMouseLeave={() => onSelect(null)}
-                        className="pointer-events-auto cursor-pointer transition-all duration-200"
-                      />
-                    );
+
+                    if (Array.isArray(item.polygon) && item.polygon.length >= 3) {
+                      const pts = item.polygon.map(([px, py]) => `${px},${py}`).join(" ");
+                      return (
+                        <polygon
+                          key={`poly-${idx}`}
+                          points={pts}
+                          fill={gm.color}
+                          fillOpacity={dimmed ? 0.1 : active ? 0.5 : 0.3}
+                          stroke={active ? "#ffffff" : gm.color}
+                          strokeWidth={active ? 1.0 : 0.65}
+                          strokeLinejoin="round"
+                          onClick={() => handleCardClick(idx)}
+                          onMouseEnter={() => onSelect(idx)}
+                          onMouseLeave={() => onSelect(null)}
+                          className="pointer-events-auto cursor-pointer transition-all duration-200"
+                        />
+                      );
+                    }
+
+                    // Vision-localized translucent rounded highlight mask (especially for Organic / Glass / E-Waste!)
+                    if (Array.isArray(item.bbox) && item.bbox.length === 4) {
+                      const [x1, y1, x2, y2] = item.bbox;
+                      const bw = x2 - x1;
+                      const bh = y2 - y1;
+                      const areaPct = (bw * bh) / 10000;
+                      if (bw >= 5 && bh >= 5 && (items.length === 1 || areaPct <= 0.58)) {
+                        return (
+                          <rect
+                            key={`rect-${idx}`}
+                            x={x1}
+                            y={y1}
+                            width={bw}
+                            height={bh}
+                            rx="2.5"
+                            ry="2.5"
+                            fill={gm.color}
+                            fillOpacity={dimmed ? 0.06 : active ? 0.36 : 0.2}
+                            stroke={active ? "#ffffff" : gm.color}
+                            strokeWidth={active ? 0.9 : 0.55}
+                            strokeDasharray="2.2 1.2"
+                            onClick={() => handleCardClick(idx)}
+                            onMouseEnter={() => onSelect(idx)}
+                            onMouseLeave={() => onSelect(null)}
+                            className="pointer-events-auto cursor-pointer transition-all duration-200"
+                          />
+                        );
+                      }
+                    }
+                    return null;
                   })}
                 </svg>
               )}
 
               {(() => {
-                const anyPoly = items.some((it) => Array.isArray(it.polygon) && it.polygon.length >= 3);
+                const anyMask = items.some(
+                  (it) =>
+                    (Array.isArray(it.polygon) && it.polygon.length >= 3) ||
+                    (Array.isArray(it.bbox) && it.bbox.length === 4)
+                );
                 const placed = [];
                 return items.map((item, idx) => {
                   const gk = resolveGroupKey(item);
@@ -398,7 +441,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   if (cx === null || cy === null) return null;
 
                   // Keep pills strictly inside the visible frame (prevents edge clipping!)
-                  const xPad = anyPoly ? 14 : 6;
+                  const xPad = anyMask ? 14 : 6;
                   const yPad = 7;
                   cx = Math.max(xPad, Math.min(100 - xPad, cx));
                   cy = Math.max(yPad, Math.min(100 - yPad, cy));
@@ -406,7 +449,7 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                   // Gentle collision nudge so overlapping pills never stack invisibly on top of each other
                   for (let attempt = 0; attempt < 4; attempt++) {
                     const hit = placed.some(
-                      (p) => Math.abs(p.x - cx) < (anyPoly ? 16 : 8) && Math.abs(p.y - cy) < 7
+                      (p) => Math.abs(p.x - cx) < (anyMask ? 16 : 8) && Math.abs(p.y - cy) < 7
                     );
                     if (!hit) break;
                     cy = cy + 8 <= 100 - yPad ? cy + 8 : Math.max(yPad, cy - 8);
@@ -430,13 +473,13 @@ function VisualWasteMap({ items, previewUrl, selectedIdx, onSelect, t }) {
                       className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center font-extrabold text-white shadow-[0_3px_12px_rgba(0,0,0,0.45)] ring-2 ring-white transition-all duration-200 hover:scale-110 focus:outline-none ${
                         hasPoly
                           ? "gap-1 rounded-md px-1.5 py-0.5 text-[10px]"
-                          : anyPoly
+                          : anyMask
                           ? "gap-1 rounded-full px-2 py-0.5 text-[10px]"
                           : "h-7 w-7 rounded-full text-xs"
                       } ${active ? "z-30 scale-115 ring-4 ring-white" : "z-20"}`}
                     >
                       <span>{idx + 1}</span>
-                      {anyPoly ? (
+                      {anyMask ? (
                         <span className="max-w-[92px] truncate font-bold leading-none">
                           {item.item_name}
                         </span>
