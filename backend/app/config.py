@@ -121,6 +121,10 @@ class Settings:
     hf_api_token: str = os.getenv("HF_API_TOKEN", "").strip()
     rag_top_k: int = int(os.getenv("RAG_TOP_K", "4"))
 
+    # Optional Free Google Gemini API fallback (10–15 RPM, 250K TPM Vision — multiplies free scans ~8x!)
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
     # Optional Free Roboflow Serverless Waste Segmentation (real polygon cutouts, zero Render RAM!)
     roboflow_api_key: str = os.getenv("ROBOFLOW_API_KEY", "").strip()
     roboflow_model_id: str = os.getenv(
@@ -162,6 +166,10 @@ class Settings:
     @property
     def roboflow_configured(self) -> bool:
         return bool(self.roboflow_api_key and self.roboflow_model_id)
+
+    @property
+    def gemini_configured(self) -> bool:
+        return bool(self.gemini_api_key)
 
 
 settings = Settings()

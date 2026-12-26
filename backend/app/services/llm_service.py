@@ -14,6 +14,9 @@ import json
 import logging
 import re
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Any
 
 from app.config import settings
@@ -185,6 +188,95 @@ class LLMService:
                 seen.append(m)
         return seen
 
+    def _gemini_generate(
+        self,
+        *,
+        prompt: str,
+        system_prompt: str = "",
+        image_bytes: bytes | None = None,
+        mime_type: str = "image/jpeg",
+        temperature: float = 0.2,
+        max_tokens: int = 1600,
+        json_mode: bool = False,
+        trace_name: str = "gemini-fallback",
+    ) -> str:
+        """Pure-stdlib Google Gemini API fallback (zero extra packages, 0 MB extra Render RAM)."""
+        if not settings.gemini_configured:
+            raise LLMNotConfiguredError("GEMINI_API_KEY is not configured.")
+
+        model = settings.gemini_model.strip() or "gemini-2.5-flash"
+        key_q = urllib.parse.quote(settings.gemini_api_key, safe="")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key_q}"
+
+        parts: list[dict[str, Any]] = [{"text": prompt}]
+        if image_bytes is not None:
+            parts.append(
+                {
+                    "inline_data": {
+                        "mime_type": mime_type or "image/jpeg",
+                        "data": base64.b64encode(image_bytes).decode("ascii"),
+                    }
+                }
+            )
+
+        gen_cfg: dict[str, Any] = {
+            "temperature": temperature,
+            "maxOutputTokens": max(max_tokens, 1400),
+        }
+        if json_mode:
+            gen_cfg["responseMimeType"] = "application/json"
+
+        payload: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": gen_cfg,
+        }
+        if system_prompt:
+            payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
+
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="ignore").replace(settings.gemini_api_key, "***")[:220]
+            except Exception:
+                pass
+            if exc.code == 429:
+                LLM_ERRORS_TOTAL.labels(status="gemini_429").inc()
+                raise LLMRateLimitError("Both Groq and Gemini free-tier rate limits were reached. Please retry in a few seconds.") from exc
+            LLM_ERRORS_TOTAL.labels(status=f"gemini_{exc.code}").inc()
+            raise LLMCallError(f"Gemini API error ({exc.code}): {body}") from exc
+        except Exception as exc:
+            LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+            LLM_ERRORS_TOTAL.labels(status="gemini_error").inc()
+            raise LLMCallError(f"Gemini request failed: {exc}") from exc
+
+        latency = time.perf_counter() - t0
+        LLM_REQUEST_DURATION.observe(latency)
+        cands = data.get("candidates") or []
+        text = ""
+        if cands:
+            cparts = (cands[0].get("content") or {}).get("parts") or []
+            text = "".join(str(p.get("text") or "") for p in cparts).strip()
+        usage = data.get("usageMetadata") or {}
+        in_tok = int(usage.get("promptTokenCount") or 0)
+        out_tok = int(usage.get("candidatesTokenCount") or 0)
+        if in_tok:
+            LLM_TOKENS_TOTAL.labels(type="input").inc(in_tok)
+        if out_tok:
+            LLM_TOKENS_TOTAL.labels(type="output").inc(out_tok)
+        self._trace(trace_name, model, prompt[:500], text, in_tok, out_tok, latency)
+        return text
+
     def chat_text(
         self,
         messages: list[dict[str, Any]],
@@ -254,6 +346,22 @@ class LLMService:
                         chosen_model,
                     )
                     continue
+                if self._is_rate_limit_error(exc) and settings.gemini_configured:
+                    logger.warning("All Groq text models hit 429; failing over to Gemini '%s'.", settings.gemini_model)
+                    sys_parts = [str(m.get("content", "")) for m in messages if m.get("role") == "system"]
+                    user_parts = [
+                        f"{m.get('role', 'user').upper()}: {m.get('content', '')}"
+                        for m in messages
+                        if m.get("role") != "system"
+                    ]
+                    return self._gemini_generate(
+                        prompt="\n\n".join(user_parts),
+                        system_prompt="\n".join(sys_parts),
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        json_mode=json_mode,
+                        trace_name=f"{trace_name}-gemini-fallback",
+                    )
                 raise self._classify_error(exc) from exc
 
         raise self._classify_error(last_exc or RuntimeError("All Groq fallback models exhausted"))
@@ -305,6 +413,22 @@ class LLMService:
             raise
         except Exception as exc:
             LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+            if self._is_rate_limit_error(exc) and settings.gemini_configured:
+                logger.warning(
+                    "Groq Vision '%s' hit 429 rate limit; failing over to Gemini '%s'.",
+                    chosen_model,
+                    settings.gemini_model,
+                )
+                return self._gemini_generate(
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    image_bytes=image_bytes,
+                    mime_type=mime_type,
+                    temperature=0.15,
+                    max_tokens=max_tokens,
+                    json_mode=True,
+                    trace_name=f"{trace_name}-gemini-fallback",
+                )
             raise self._classify_error(exc) from exc
 
     def transcribe_audio(

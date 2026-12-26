@@ -123,6 +123,7 @@ async def health() -> dict:
         "status": "ok",
         "app": settings.app_name,
         "groq_configured": settings.groq_configured,
+        "gemini_configured": settings.gemini_configured,
         "roboflow_configured": settings.roboflow_configured,
         "roboflow_status": waste_service.last_roboflow_status,
         "db_mode": db.mode,
