@@ -89,6 +89,7 @@ def _apply_strict_bin_override(
     )
     if any(t in hint for t in ewaste_terms):
         raw_item["category"] = "electronic"
+        raw_item["material_group"] = "electronic"
         raw_item["is_ewaste"] = True
         return raw_item
 
@@ -101,19 +102,51 @@ def _apply_strict_bin_override(
     )
     if any(t in hint for t in hazard_terms):
         raw_item["category"] = "hazardous"
+        raw_item["material_group"] = "hazardous"
         return raw_item
 
-    # Non-recyclable residual (common LLM mistake: putting wrappers/cutlery/straws/styrofoam in recyclable!)
+    # Broken glass sharp-object safety warning (keep recyclable/residual, just ensure warning!)
+    if "broken glass" in hint or "shattered glass" in hint:
+        if not raw_item.get("safety_warning"):
+            raw_item["safety_warning"] = {
+                "te": "పదునైన గాజు ముక్కలు — చేతి తొడుగులు ధరించి మందపాటి కాగితంలో చుట్టి సురక్షితంగా పారవేయండి.",
+                "hi": "नुकीले कांच के टुकड़े — दस्ताने पहनकर मोटे कागज में लपेटकर सुरक्षित रूप से निपटान करें।",
+                "ta": "கூர்மையான கண்ணாடித் துண்டுகள் — கையுறை அணிந்து தடிமனான காகிதத்தில் சுற்றி அப்புறப்படுத்தவும்.",
+                "kn": "ಚೂಪಾದ ಗಾಜಿನ ತುಂಡುಗಳು — ಕೈಗವಸು ಧರಿಸಿ ದಪ್ಪ ಕಾಗದದಲ್ಲಿ ಸುತ್ತಿ ಸುರಕ್ಷಿತವಾಗಿ ವಿಲೇವಾರಿ ಮಾಡಿ.",
+            }.get(
+                lang,
+                "Sharp broken glass hazard — wear gloves and wrap tightly in thick newspaper or cardboard before disposal.",
+            )
+
+    # Multi-layer snack wrappers (always plastic group + residual bin — NEVER metal just because foil-lined!)
+    wrapper_terms = (
+        "snack wrapper", "chips wrapper", "chip bag", "uncle chipps", "uncle chips",
+        "multi-layer", "multilayer", "foil wrapper", "foil-lined", "candy wrapper",
+        "chocolate wrapper", "biscuit wrapper", "noodle wrapper", "sachet", "lays",
+        "kurkure", "plastic film wrapper", "soiled wrapper", "dirty wrapper",
+    )
+    if any(t in hint for t in wrapper_terms):
+        raw_item["category"] = "residual"
+        raw_item["material_group"] = "plastic"
+        return raw_item
+
+    # Styrofoam / thermocol (always plastic/foam residual — NEVER recyclable, metal, or paper!)
+    foam_terms = ("styrofoam", "thermocol", "foam tray", "foam cup", "foam plate", "polystyrene foam")
+    if any(t in hint for t in foam_terms):
+        raw_item["category"] = "residual"
+        raw_item["material_group"] = "plastic"
+        return raw_item
+
+    # Non-recyclable residual (common LLM mistake: putting cutlery/straws/ceramic/dirty items in recyclable!)
     residual_terms = (
-        "snack wrapper", "chips wrapper", "chip bag", "multi-layer", "multilayer",
-        "foil wrapper", "foil-lined", "candy wrapper", "chocolate wrapper",
-        "biscuit wrapper", "noodle wrapper", "sachet", "lays", "kurkure",
         "straw", "cutlery", "plastic spoon", "plastic fork", "plastic knife",
-        "styrofoam", "thermocol", "diaper", "sanitary", "cigarette",
-        "used tissue", "wet tissue", "soiled tissue", "ear bud", "cotton swab",
-        "ceramic", "porcelain", "mirror", "greasy pizza", "oil-soaked pizza",
-        "laminated cup", "paper coffee cup", "rubber slipper", "soiled wrapper",
-        "dirty wrapper", "contaminated plastic", "plastic film wrapper",
+        "diaper", "sanitary", "cigarette", "used tissue", "wet tissue", "soiled tissue",
+        "ear bud", "cotton swab", "ceramic", "porcelain", "mirror",
+        "greasy pizza", "oil-soaked pizza", "laminated cup", "paper coffee cup",
+        "rubber slipper", "chappal", "contaminated plastic", "food-stained",
+        "curry-stained", "oil-stained", "food-soiled", "greasy container",
+        "thermal paper", "receipt", "carbon paper", "bubble wrap", "cling film",
+        "cling wrap", "blister pack", "toothpaste tube", "toothbrush",
     )
     if any(t in hint for t in residual_terms):
         raw_item["category"] = "residual"
@@ -132,11 +165,13 @@ def _apply_strict_bin_override(
     bio_terms = (
         "banana peel", "fruit peel", "vegetable peel", "food scrap", "apple core",
         "onion skin", "tea leaf", "tea leaves", "coffee ground", "egg shell",
-        "eggshell", "cooked rice", "leftover food", "stale bread", "rotten tomato",
-        "coconut husk", "fallen leaf", "dried leaf", "marigold", "flower waste",
+        "eggshell", "cooked rice", "biryani", "leftover food", "leftover rice",
+        "stale bread", "rotten tomato", "coconut husk", "fallen leaf", "dried leaf",
+        "marigold", "flower waste", "plant stem", "green stem",
     )
     if any(t in hint for t in bio_terms):
         raw_item["category"] = "biodegradable"
+        raw_item["material_group"] = "organic"
         return raw_item
 
     return raw_item
@@ -371,13 +406,13 @@ class WasteService:
         attempts = [
             (
                 "raw_b64",
-                f"https://serverless.roboflow.com/{model_id}?api_key={encoded_key}&confidence=0.22&overlap=0.45&format=json",
+                f"https://serverless.roboflow.com/{model_id}?api_key={encoded_key}&confidence=0.28&overlap=0.45&format=json",
                 b64_str.encode("utf-8"),
                 {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
             ),
             (
                 "json_val",
-                f"https://serverless.roboflow.com/{model_id}?confidence=0.22&overlap=0.45&format=json",
+                f"https://serverless.roboflow.com/{model_id}?confidence=0.28&overlap=0.45&format=json",
                 json.dumps({"image": {"type": "base64", "value": b64_str}}).encode("utf-8"),
                 {
                     "Content-Type": "application/json",
@@ -387,7 +422,7 @@ class WasteService:
             ),
             (
                 "detect_raw",
-                f"https://detect.roboflow.com/{model_id}?api_key={encoded_key}&confidence=22&overlap=45&format=json",
+                f"https://detect.roboflow.com/{model_id}?api_key={encoded_key}&confidence=28&overlap=45&format=json",
                 b64_str.encode("utf-8"),
                 {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
             ),
@@ -448,7 +483,11 @@ class WasteService:
                 cy = float(p.get("y", 0))
                 pw = float(p.get("width", 0))
                 ph = float(p.get("height", 0))
-                if pw < 8 or ph < 8:
+                if pw < 16 or ph < 16:
+                    continue
+                # Skip tiny noisy micro-blobs (<0.35% of image area) and giant full-frame background boxes
+                area_pct = (pw * ph) / max(1.0, iw * ih)
+                if area_pct < 0.0035 or (len(preds) > 1 and area_pct > 0.78):
                     continue
                 x1 = max(0.0, min(100.0, (cx - pw / 2) / iw * 100))
                 y1 = max(0.0, min(100.0, (cy - ph / 2) / ih * 100))
@@ -637,9 +676,14 @@ class WasteService:
                 "For each region ID:\n"
                 "- Return the accurate short English `item_name` (e.g., 'Chips / snack wrapper', 'White styrofoam food tray', 'Plastic carry bag', 'Clear plastic bottle', 'Leftover rice / food scraps').\n"
                 "- Return exact `material` (plastic, paper, metal, glass, organic, e-waste, hazardous, mixed).\n"
+                "- Return `material_group` strictly from: plastic | metal | paper | glass | organic | electronic | hazardous | other.\n"
+                "- Return `category_hint` strictly from: biodegradable | recyclable | hazardous | electronic | residual.\n"
+                "  * Food-stained/greasy styrofoam, bowls, trays, chips/snack wrappers, cutlery, straws -> `residual`.\n"
+                "  * Snack/chips wrappers with shiny inner foil -> `material_group`: 'plastic' (NOT metal!).\n"
+                "  * Clean dry rigid plastic bottles, metal cans, glass bottles, clean dry paper/cardboard -> `recyclable`.\n"
                 "- Return brief `condition` (clean, dry, food-stained, greasy, dirty, crushed, foil-lined, multi-layer).\n"
                 "- Set `skip: true` ONLY if the box shows background ground/dirt, a living animal (bird/person/pet), or a clean tool (knife/table).\n"
-                'Return ONLY valid JSON: {"regions": [{"id": int, "item_name": str, "material": str, "condition": str, "skip": bool}]}'
+                'Return ONLY valid JSON: {"regions": [{"id": int, "item_name": str, "material": str, "material_group": str, "category_hint": str, "condition": str, "skip": bool}]}'
             )
             try:
                 raw_relabel = llm_service.analyze_image(
@@ -648,9 +692,9 @@ class WasteService:
                     relabel_prompt,
                     system_prompt=(
                         "You are a precise computer-vision verification expert. Trust ONLY the actual pixels "
-                        "inside each box coordinates, never noisy rough hints."
+                        "inside each box coordinates, check visible grease/food stains carefully, and never trust noisy rough hints."
                     ),
-                    max_tokens=900,
+                    max_tokens=1100,
                     trace_name="vision-relabel-polygons",
                 )
                 relabel_map = {
@@ -662,6 +706,8 @@ class WasteService:
                 logger.warning("Polygon relabel skipped (keeping original labels): %s", exc)
                 relabel_map = {}
 
+            valid_groups = {"plastic", "metal", "paper", "glass", "organic", "electronic", "hazardous", "other"}
+            valid_cats = {"biodegradable", "recyclable", "hazardous", "electronic", "residual"}
             fused_items: list[dict[str, Any]] = []
             for i, r in enumerate(rf_items):
                 info = relabel_map.get(i + 1)
@@ -671,12 +717,18 @@ class WasteService:
                     new_name = str(info.get("item_name") or "").strip()
                     new_mat = str(info.get("material") or "").strip()
                     new_cond = str(info.get("condition") or "").strip()
+                    new_grp = str(info.get("material_group") or "").strip().lower()
+                    new_cat = str(info.get("category_hint") or "").strip().lower()
                     if new_name:
                         r["item_name"] = new_name
                     if new_mat:
                         r["material"] = new_mat
                     if new_cond:
                         r["condition"] = new_cond
+                    if new_grp in valid_groups:
+                        r["material_group"] = new_grp
+                    if new_cat in valid_cats:
+                        r["category_hint"] = new_cat
                 fused_items.append(r)
 
             # Merge any distinct waste category/object found by Vision Pass 1 that Roboflow MISSED
@@ -685,18 +737,25 @@ class WasteService:
                 if len(fused_items) >= 12:
                     break
                 v_name = str(vi.get("item_name") or "").strip().lower()
+                v_mat = str(vi.get("material") or "").strip().lower()
                 if not v_name:
                     continue
-                overlaps_existing = any(
-                    _bbox_iou(vi.get("bbox"), f.get("bbox")) > 0.35
-                    or _point_in_bbox(vi.get("point"), f.get("bbox"))
-                    for f in fused_items
-                )
                 same_name_exists = any(
                     str(f.get("item_name") or "").strip().lower() == v_name
                     for f in fused_items
                 )
-                if not overlaps_existing and not same_name_exists:
+                if same_name_exists:
+                    continue
+                # Allow slightly more edge overlap when Vision found a DIFFERENT material category (e.g. food mound next to trays)
+                overlaps_existing = any(
+                    (
+                        _bbox_iou(vi.get("bbox"), f.get("bbox"))
+                        > (0.52 if v_mat and v_mat != str(f.get("material") or "").strip().lower() else 0.35)
+                    )
+                    or _point_in_bbox(vi.get("point"), f.get("bbox"))
+                    for f in fused_items
+                )
+                if not overlaps_existing:
                     merged = dict(vi)
                     merged.setdefault("confidence", 0.72)
                     fused_items.append(merged)
@@ -744,6 +803,14 @@ class WasteService:
             if idx < len(detected_list):
                 d = detected_list[idx]
                 eng_hint = f"{d.get('item_name', '')} {d.get('material', '')}"
+                if d.get("material_group") and not it.get("material_group"):
+                    it["material_group"] = d["material_group"]
+                if d.get("category_hint") and d["category_hint"] in {
+                    "biodegradable", "recyclable", "hazardous", "electronic", "residual"
+                }:
+                    # Prefer pixel-verified category hint from Vision VLM when Pass 2 guesses differently on stains
+                    if str(it.get("category") or "").lower() == "recyclable" and d["category_hint"] == "residual":
+                        it["category"] = "residual"
                 if d.get("polygon"):
                     # Keep exact Roboflow geometry so polygons, boxes & dots align 1:1 with the photo
                     it["polygon"] = d["polygon"]
