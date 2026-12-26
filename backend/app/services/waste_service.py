@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -454,6 +457,71 @@ class WasteService:
 
     last_roboflow_status: str = "not_run"
 
+    # Thread-safe TTL response cache + singleflight coalescing so 150+ attendees clicking
+    # quick examples or re-scanning the same demo photo share ONE real live AI call (₹0, zero 429s!).
+    _CACHE_TTL_SEC = 1800  # 30 minutes
+    _CACHE_MAX_ENTRIES = 256
+    _cache_lock = threading.Lock()
+    _result_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+    _inflight: dict[str, threading.Event] = {}
+
+    def _cache_get(self, key: str) -> dict[str, Any] | None:
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._result_cache.get(key)
+            if not entry:
+                return None
+            exp, payload = entry
+            if now > exp:
+                self._result_cache.pop(key, None)
+                return None
+            return payload
+
+    def _cache_set(self, key: str, payload: dict[str, Any]) -> None:
+        now = time.monotonic()
+        with self._cache_lock:
+            if len(self._result_cache) >= self._CACHE_MAX_ENTRIES:
+                # Drop oldest expiring entry cleanly
+                oldest_key = min(self._result_cache, key=lambda k: self._result_cache[k][0])
+                self._result_cache.pop(oldest_key, None)
+            self._result_cache[key] = (now + self._CACHE_TTL_SEC, payload)
+
+    def _run_coalesced(self, key: str, compute_fn):
+        """Ensure N simultaneous identical requests fire only 1 real AI call; others share its result."""
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+
+        leader = False
+        with self._cache_lock:
+            cached = self._result_cache.get(key)
+            if cached and time.monotonic() <= cached[0]:
+                return cached[1]
+            ev = self._inflight.get(key)
+            if ev is None:
+                ev = threading.Event()
+                self._inflight[key] = ev
+                leader = True
+
+        if not leader:
+            ev.wait(timeout=35.0)
+            cached = self._cache_get(key)
+            if cached is not None:
+                return cached
+            # Leader failed or timed out — fall through to compute normally
+
+        try:
+            payload = compute_fn()
+            if payload and payload.get("items") and not payload.get("needs_retake"):
+                self._cache_set(key, payload)
+            return payload
+        finally:
+            if leader:
+                with self._cache_lock:
+                    done_ev = self._inflight.pop(key, None)
+                    if done_ev is not None:
+                        done_ev.set()
+
     def _roboflow_model_candidates(self) -> list[str]:
         raw = settings.roboflow_model_id.strip("/")
         cands: list[str] = []
@@ -626,7 +694,35 @@ class WasteService:
     ) -> ClassificationResponse:
         lang = normalize_language(language)
         lang_label = language_name(lang)
+        cache_key = f"img:{lang}:{hashlib.sha256(image_bytes).hexdigest()}"
 
+        def _compute_image() -> dict[str, Any]:
+            # Optional Pass 0: Free Roboflow Serverless Instance Segmentation (exact real pixel polygons!)
+            return self._compute_image_inner(image_bytes, mime_type, filename, lang, lang_label)
+
+        cached = self._run_coalesced(cache_key, _compute_image)
+        if cached.get("early_response") is not None:
+            return cached["early_response"]
+        return self._persist_and_respond(
+            input_type="image",
+            input_summary=filename,
+            language=lang,
+            client_id=client_id,
+            items=cached["items"],
+            rag_chunks=cached["rag_chunks"],
+            model_used=cached["model_used"],
+            needs_retake=cached["needs_retake"],
+            retake_message=cached["retake_message"],
+        )
+
+    def _compute_image_inner(
+        self,
+        image_bytes: bytes,
+        mime_type: str,
+        filename: str,
+        lang: str,
+        lang_label: str,
+    ) -> dict[str, Any]:
         # Optional Pass 0: Free Roboflow Serverless Instance Segmentation (exact real pixel polygons!)
         rf_items = self._detect_with_roboflow(image_bytes)
 
@@ -728,18 +824,22 @@ class WasteService:
                         else "The image is unclear or no waste item was found. Please upload a clear waste-related photo."
                     ),
                 )
-            return ClassificationResponse(
-                id=None,
-                input_type="image",
-                input_summary=filename,
-                language=lang,
-                needs_retake=True,
-                retake_message=str(msg),
-                items=[],
-                rag_sources=[],
-                ai_model=settings.groq_vision_model,
-                created_at=utcnow(),
-            )
+            return {
+                "early_response": ClassificationResponse(
+                    id=None,
+                    input_type="image",
+                    input_summary=filename,
+                    language=lang,
+                    needs_retake=True,
+                    retake_message=str(msg),
+                    items=[],
+                    rag_sources=[],
+                    ai_model=settings.groq_vision_model,
+                    created_at=utcnow(),
+                ),
+                "items": [],
+                "needs_retake": True,
+            }
 
         vlm_items = _normalize_coords_to_pct(detect_json.get("detected", [])[:10])
         # Drop vague mega-pile entries when specific distinct items are already detected
@@ -938,17 +1038,13 @@ class WasteService:
                 deduped_items.append(it)
         items = deduped_items
 
-        return self._persist_and_respond(
-            input_type="image",
-            input_summary=filename,
-            language=lang,
-            client_id=client_id,
-            items=items,
-            rag_chunks=rag_chunks,
-            model_used=f"{settings.groq_vision_model} + {settings.groq_model}",
-            needs_retake=bool(cls_json.get("needs_retake", False)),
-            retake_message=cls_json.get("retake_message"),
-        )
+        return {
+            "items": items,
+            "rag_chunks": rag_chunks,
+            "model_used": f"{settings.groq_vision_model} + {settings.groq_model}",
+            "needs_retake": bool(cls_json.get("needs_retake", False)),
+            "retake_message": cls_json.get("retake_message"),
+        }
 
     def classify_text(
         self,
@@ -958,51 +1054,61 @@ class WasteService:
     ) -> ClassificationResponse:
         lang = normalize_language(language)
         lang_label = language_name(lang)
-        rag_chunks = rag_service.search(text)
+        norm_text = " ".join(text.strip().lower().split())
+        cache_key = f"txt:{lang}:{norm_text}"
 
-        prompt = (
-            f"User described waste item(s): \"{text}\"\n\n"
-            f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
-            f"Classify accurately using the closest category and safety rules even if the item is novel. "
-            f"Write all prose values in {lang_label}.\n\n"
-            f"{_classification_schema_instructions(lang)}"
-        )
-        raw = llm_service.chat_text(
-            [
-                {
-                    "role": "system",
-                    "content": "You are EcoLens AI, a precise, safety-first waste segregation expert.",
-                },
-                {"role": "user", "content": prompt},
-            ],
-            json_mode=True,
-            trace_name="rag-classify-text",
-        )
-        data = extract_json(raw)
-        raw_items = data.get("items") or []
-        for it in raw_items:
-            _apply_strict_bin_override(it, text, lang)
-        items = [_build_classified_item(it, lang) for it in raw_items]
-        # Remove duplicate item entries (keeps highest-order distinct item cleanly)
-        seen_names: set[str] = set()
-        deduped_items: list[ClassifiedItem] = []
-        for it in items:
-            key = it.item_name.strip().lower()
-            if key and key not in seen_names:
-                seen_names.add(key)
-                deduped_items.append(it)
-        items = deduped_items
+        def _compute_text() -> dict[str, Any]:
+            rag_chunks = rag_service.search(text)
+            prompt = (
+                f"User described waste item(s): \"{text}\"\n\n"
+                f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
+                f"Classify accurately using the closest category and safety rules even if the item is novel. "
+                f"Write all prose values in {lang_label}.\n\n"
+                f"{_classification_schema_instructions(lang)}"
+            )
+            raw = llm_service.chat_text(
+                [
+                    {
+                        "role": "system",
+                        "content": "You are EcoLens AI, a precise, safety-first waste segregation expert.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                json_mode=True,
+                trace_name="rag-classify-text",
+            )
+            data = extract_json(raw)
+            raw_items = data.get("items") or []
+            for it in raw_items:
+                _apply_strict_bin_override(it, text, lang)
+            items = [_build_classified_item(it, lang) for it in raw_items]
+            # Remove duplicate item entries (keeps highest-order distinct item cleanly)
+            seen_names: set[str] = set()
+            deduped_items: list[ClassifiedItem] = []
+            for it in items:
+                key = it.item_name.strip().lower()
+                if key and key not in seen_names:
+                    seen_names.add(key)
+                    deduped_items.append(it)
+            return {
+                "items": deduped_items,
+                "rag_chunks": rag_chunks,
+                "model_used": settings.groq_model,
+                "needs_retake": bool(data.get("needs_retake", False)),
+                "retake_message": data.get("retake_message"),
+            }
 
+        cached = self._run_coalesced(cache_key, _compute_text)
         return self._persist_and_respond(
             input_type="text",
             input_summary=text,
             language=lang,
             client_id=client_id,
-            items=items,
-            rag_chunks=rag_chunks,
-            model_used=settings.groq_model,
-            needs_retake=bool(data.get("needs_retake", False)),
-            retake_message=data.get("retake_message"),
+            items=cached["items"],
+            rag_chunks=cached["rag_chunks"],
+            model_used=cached["model_used"],
+            needs_retake=cached["needs_retake"],
+            retake_message=cached["retake_message"],
         )
 
     def _persist_and_respond(
