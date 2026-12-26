@@ -679,7 +679,7 @@ class WasteService:
                 "Analyze only what is actually visible in the pixels. Separate distinct item types "
                 "in mixed piles accurately and never fabricate waste items if the image is unrelated, blurry, or non-waste."
             ),
-            max_tokens=1100,
+            max_tokens=780,
             trace_name="vision-detect-items",
         )
         detect_json = extract_json(raw_detect)
@@ -787,7 +787,7 @@ class WasteService:
                         "You are a precise computer-vision verification expert. Trust ONLY the actual pixels "
                         "inside each box coordinates, check visible grease/food stains carefully, and never trust noisy rough hints."
                     ),
-                    max_tokens=1100,
+                    max_tokens=720,
                     trace_name="vision-relabel-polygons",
                 )
                 relabel_map = {
