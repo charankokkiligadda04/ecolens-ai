@@ -62,7 +62,9 @@ export function Navbar({ activeTab, onChangeTab }) {
                 <span className="hidden items-center gap-1 text-[10px] font-semibold text-slate-500 sm:flex">
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
-                      aiOnline ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" : "bg-amber-400"
+                      aiOnline
+                        ? "animate-pulse bg-emerald-500 shadow-[0_0_8px_#10b981]"
+                        : "bg-amber-400"
                     }`}
                   />
                   {aiOnline ? t.liveAi : t.setupMode}

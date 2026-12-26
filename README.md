@@ -17,8 +17,10 @@ AI-powered waste segregation and recycling assistant combining **Computer Vision
 ## Key Features
 
 - **5 Standardized Waste Categories:** `Biodegradable` (Green), `Recyclable` (Blue), `Hazardous` (Red), `Electronic` (Orange/E-Waste), and `Residual` (Grey).
-- **Live AI Image & Text Classification:** Unseen photo upload/camera capture (`qwen/qwen3.8-27b` vision) and text description classification (`openai/gpt-oss-20b`), with retake prompts for blurry/unclear photos and safety warnings.
-- **5-Language Localization (UI + AI Responses):** Default **English (`en`)**, plus full dynamic switching to **Telugu (`te`)**, **Hindi (`hi`)**, **Tamil (`ta`)**, and **Kannada (`kn`)** across navigation, modals, placeholders, guides, charts, and AI replies.
+- **Live Hybrid AI Segmentation & Classification:** Combines **Roboflow Serverless TACO Instance Segmentation** (real pixel-exact translucent polygon masks + browser `<canvas>` white-background cutouts) with **Groq Vision (`qwen/qwen3.8-27b`)** pixel re-labeling, cross-material merge (so organic food scraps, paper, glass, and e-waste are never dropped), IoU duplicate suppression, and deterministic safety/bin overrides across all 5 languages.
+- **Distinct Category-Grouped Segregation Board:** Color-coded board (`Plastic` Pink, `Organic` Green, `Metal` Blue, `Paper` Purple, `Glass` Orange, `E-Waste` Amber, `Hazardous` Red, `Other` Slate) with balanced card grids, color-coded numbered legend chips, clickable mask-to-card highlighting, and 1-click **Download PNG** export.
+- **5-Language Localization (UI + AI Responses):** Default **English (`en`)**, plus full dynamic switching to **Telugu (`te`)**, **Hindi (`hi`)**, **Tamil (`ta`)**, and **Kannada (`kn`)** across navigation, modals, placeholders, guides, charts, safety warnings, and AI replies.
+- **Proportional All-Device Responsive UI:** Adaptive panoramic background slideshow on mobile (no portrait zoom/crop) with full-bleed Ken Burns motion on desktop, sticky mobile 4-tab navigation, silky micro-animations, and `prefers-reduced-motion` support.
 - **Strict Per-User Auth & Isolation:** Public browse-only experience for guests (5-bin & awareness cards, material guides). Private JWT-authenticated access for scans, history, insights, composting, reuse plans, household plans, posters, quizzes, and chat/voice sessions — every user's data is isolated in MongoDB Atlas.
 - **Off-Topic Input Guards:** Politely redirects unrelated queries to waste/recycling/eco topics in the user's selected language.
 - **RAG-Powered Eco-Tools (`50` curated chunks):** Material & E-Waste Reference Guides, Home Composting Guide, DIY Reuse/Upcycling Ideas, Household Waste Management Plan, AI Awareness Poster Studio (PNG download), and Adaptive Recycling Quiz.
@@ -30,7 +32,7 @@ AI-powered waste segregation and recycling assistant combining **Computer Vision
 - **Frontend:** React.js, Vite, Tailwind CSS, Recharts, Lucide Icons, `html-to-image` (deployed on **Vercel**)
 - **Backend:** Python 3.12, FastAPI, Uvicorn, PyJWT / bcrypt (deployed on **Render**)
 - **Database:** MongoDB Atlas (free M0 cluster, `waste_assistant` DB)
-- **AI & Voice:** Groq Cloud API (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b`, `whisper-large-v3-turbo`) + `gTTS`
+- **AI, Vision & Voice:** Groq Cloud API (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b` → `openai/gpt-oss-120b` failover, `whisper-large-v3-turbo`), optional free Roboflow Serverless Segmentation (`taco-trash-annotations-in-context/16`), and `gTTS`
 - **RAG:** Markdown knowledge base (`docs/`, 50 chunks) with `sentence-transformers/all-MiniLM-L6-v2` + FAISS (local) and lightweight TF-IDF fallback (Render 512 MB free tier)
 - **Observability:** Langfuse Cloud LLM tracing + Prometheus `/metrics` + Grafana 5-panel dashboard (`monitoring/`)
 - **Testing & CI/CD:** `pytest` + `TestClient` (backend), `Vitest` + React Testing Library (frontend), GitHub auto-deploy to Vercel & Render
@@ -87,7 +89,7 @@ npm run build
 
 ## Environment Variables (Summary)
 
-- **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
+- **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
 - **Frontend (Vercel):** `VITE_API_URL=https://ecolens-ai-vq66.onrender.com`.
 
 > Never commit `.env` files or expose API keys/database passwords in public repositories.

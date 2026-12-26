@@ -16,8 +16,14 @@
       radial-gradient(ellipse 50% 42% at 88% 92%, rgba(245, 158, 11, 0.09), transparent 56%),
       radial-gradient(rgba(6, 78, 59, 0.065) 1px, transparent 1px);
     background-size: auto, auto, auto, auto, 26px 26px;
-    background-attachment: fixed;
+    background-attachment: scroll;
     min-height: 100vh;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      background-attachment: fixed;
+    }
   }
 }
 
@@ -35,7 +41,21 @@
   }
 
   .eco-btn-primary {
-    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(5,150,105,0.55)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-emerald-400 hover:via-emerald-500 hover:to-teal-600 hover:shadow-[0_14px_28px_-8px_rgba(5,150,105,0.65)] active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none;
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(5,150,105,0.55)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-emerald-400 hover:via-emerald-500 hover:to-teal-600 hover:shadow-[0_16px_32px_-10px_rgba(5,150,105,0.65)] active:translate-y-0 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .eco-btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
+    transform: translateX(-130%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+  }
+
+  .eco-btn-primary:hover::after {
+    transform: translateX(130%);
   }
 
   .eco-btn-ghost {
@@ -121,4 +141,15 @@
 
 .animate-fade-up {
   animation: fadeUpSoft 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ken-burns,
+  .animate-drift-1,
+  .animate-drift-2,
+  .animate-drift-3,
+  .animate-drift-4,
+  .animate-fade-up {
+    animation: none !important;
+  }
 }

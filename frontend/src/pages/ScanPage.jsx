@@ -22,14 +22,6 @@ import { useLanguage } from "../context/LanguageContext";
 import { AWARENESS_DETAILS, BIN_DETAILS } from "../data/cardDetails";
 import { CATEGORY_STYLES, compressImageFile } from "../utils/imageAndMeta";
 
-const QUICK_EXAMPLES = [
-  { text: "Greasy pizza box", color: "#10B981" },
-  { text: "Old phone battery", color: "#F59E0B" },
-  { text: "Clean plastic milk pouch", color: "#0EA5E9" },
-  { text: "Broken CFL bulb", color: "#F43F5E" },
-  { text: "Vegetable & fruit peels", color: "#10B981" },
-];
-
 const BIN_ICONS = {
   biodegradable: Leaf,
   recyclable: Recycle,
@@ -385,7 +377,8 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
                 key={key}
                 type="button"
                 onClick={() => openBinCard(key)}
-                className={`group relative overflow-hidden rounded-3xl border ${st.border} bg-white/90 p-3 text-center shadow-[0_8px_24px_-12px_rgba(6,78,59,0.14)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-[0_18px_36px_-14px_rgba(6,78,59,0.2)] focus:outline-none focus:ring-2 focus:ring-emerald-400/50 sm:p-3.5 ${
+                style={{ animationDelay: `${idx * 55}ms` }}
+                className={`group animate-fade-up relative overflow-hidden rounded-3xl border ${st.border} bg-white/90 p-3 text-center shadow-[0_8px_24px_-12px_rgba(6,78,59,0.14)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-[0_18px_36px_-14px_rgba(6,78,59,0.22)] focus:outline-none focus:ring-2 focus:ring-emerald-400/50 sm:p-3.5 ${
                   idx === 4 ? "col-span-2 sm:col-span-1" : ""
                 }`}
               >
