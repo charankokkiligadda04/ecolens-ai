@@ -125,6 +125,14 @@ class Settings:
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
+    # Optional Free Mistral AI API fallback (~30 RPM Vision via Pixtral — pure stdlib, 0 Render RAM!)
+    mistral_api_key: str = os.getenv("MISTRAL_API_KEY", "").strip()
+    mistral_model: str = os.getenv("MISTRAL_MODEL", "pixtral-12b-2409").strip()
+
+    # Optional Free OpenRouter API fallback (20 RPM free VL/text models — pure stdlib, 0 Render RAM!)
+    openrouter_api_key: str = os.getenv("OPENROUTER_API_KEY", "").strip()
+    openrouter_model: str = os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-nano-12b-v2-vl:free").strip()
+
     # Optional Free Roboflow Serverless Waste Segmentation (real polygon cutouts, zero Render RAM!)
     roboflow_api_key: str = os.getenv("ROBOFLOW_API_KEY", "").strip()
     roboflow_model_id: str = os.getenv(
@@ -170,6 +178,14 @@ class Settings:
     @property
     def gemini_configured(self) -> bool:
         return bool(self.gemini_api_key)
+
+    @property
+    def mistral_configured(self) -> bool:
+        return bool(self.mistral_api_key)
+
+    @property
+    def openrouter_configured(self) -> bool:
+        return bool(self.openrouter_api_key)
 
 
 settings = Settings()

@@ -188,6 +188,158 @@ class LLMService:
                 seen.append(m)
         return seen
 
+    def _openai_compat_call(
+        self,
+        *,
+        provider: str,
+        endpoint: str,
+        api_key: str,
+        model: str,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.2,
+        max_tokens: int = 1600,
+        json_mode: bool = False,
+        trace_name: str = "fallback",
+    ) -> str:
+        """Pure-stdlib OpenAI-compatible HTTP client for Mistral & OpenRouter free failover."""
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max(max_tokens, 900),
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+        }
+        if provider == "openrouter":
+            headers["HTTP-Referer"] = "https://ecolens-ai-six.vercel.app"
+            headers["X-Title"] = "EcoLens AI"
+
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="ignore").replace(api_key, "***")[:200]
+            except Exception:
+                pass
+            if exc.code == 429:
+                LLM_ERRORS_TOTAL.labels(status=f"{provider}_429").inc()
+                raise LLMRateLimitError(f"{provider.title()} free-tier rate limit reached.") from exc
+            LLM_ERRORS_TOTAL.labels(status=f"{provider}_{exc.code}").inc()
+            raise LLMCallError(f"{provider.title()} API error ({exc.code}): {body}") from exc
+        except Exception as exc:
+            LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
+            LLM_ERRORS_TOTAL.labels(status=f"{provider}_error").inc()
+            raise LLMCallError(f"{provider.title()} request failed: {exc}") from exc
+
+        latency = time.perf_counter() - t0
+        LLM_REQUEST_DURATION.observe(latency)
+        choices = data.get("choices") or []
+        text = str((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens") or 0)
+        out_tok = int(usage.get("completion_tokens") or 0)
+        if in_tok:
+            LLM_TOKENS_TOTAL.labels(type="input").inc(in_tok)
+        if out_tok:
+            LLM_TOKENS_TOTAL.labels(type="output").inc(out_tok)
+        self._trace(trace_name, f"{provider}:{model}", str(messages[-1].get("content", ""))[:400], text, in_tok, out_tok, latency)
+        return text
+
+    def _run_external_fallbacks(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        prompt: str,
+        system_prompt: str,
+        image_bytes: bytes | None = None,
+        mime_type: str = "image/jpeg",
+        temperature: float = 0.2,
+        max_tokens: int = 1600,
+        json_mode: bool = False,
+        trace_name: str = "fallback",
+    ) -> str | None:
+        """Try free external failover providers in order: Gemini -> Mistral -> OpenRouter."""
+        attempts: list[tuple[str, Any]] = []
+        if settings.gemini_configured:
+            attempts.append(
+                (
+                    f"gemini:{settings.gemini_model}",
+                    lambda: self._gemini_generate(
+                        prompt=prompt,
+                        system_prompt=system_prompt,
+                        image_bytes=image_bytes,
+                        mime_type=mime_type,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        json_mode=json_mode,
+                        trace_name=f"{trace_name}-gemini",
+                    ),
+                )
+            )
+        if settings.mistral_configured:
+            attempts.append(
+                (
+                    f"mistral:{settings.mistral_model}",
+                    lambda: self._openai_compat_call(
+                        provider="mistral",
+                        endpoint="https://api.mistral.ai/v1/chat/completions",
+                        api_key=settings.mistral_api_key,
+                        model=settings.mistral_model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        json_mode=json_mode,
+                        trace_name=f"{trace_name}-mistral",
+                    ),
+                )
+            )
+        if settings.openrouter_configured:
+            attempts.append(
+                (
+                    f"openrouter:{settings.openrouter_model}",
+                    lambda: self._openai_compat_call(
+                        provider="openrouter",
+                        endpoint="https://openrouter.ai/api/v1/chat/completions",
+                        api_key=settings.openrouter_api_key,
+                        model=settings.openrouter_model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        json_mode=json_mode,
+                        trace_name=f"{trace_name}-openrouter",
+                    ),
+                )
+            )
+        if not attempts:
+            return None
+        last_exc: Exception | None = None
+        for label, fn in attempts:
+            try:
+                logger.warning("Failing over to free provider '%s'.", label)
+                return fn()
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("Fallback provider '%s' failed: %s", label, exc)
+                continue
+        if last_exc:
+            raise last_exc
+        return None
+
     def _gemini_generate(
         self,
         *,
@@ -346,22 +498,28 @@ class LLMService:
                         chosen_model,
                     )
                     continue
-                if self._is_rate_limit_error(exc) and settings.gemini_configured:
-                    logger.warning("All Groq text models hit 429; failing over to Gemini '%s'.", settings.gemini_model)
+                if self._is_rate_limit_error(exc) and (
+                    settings.gemini_configured
+                    or settings.mistral_configured
+                    or settings.openrouter_configured
+                ):
                     sys_parts = [str(m.get("content", "")) for m in messages if m.get("role") == "system"]
                     user_parts = [
                         f"{m.get('role', 'user').upper()}: {m.get('content', '')}"
                         for m in messages
                         if m.get("role") != "system"
                     ]
-                    return self._gemini_generate(
+                    fb_res = self._run_external_fallbacks(
+                        messages=messages,
                         prompt="\n\n".join(user_parts),
                         system_prompt="\n".join(sys_parts),
                         temperature=temperature,
                         max_tokens=max_tokens,
                         json_mode=json_mode,
-                        trace_name=f"{trace_name}-gemini-fallback",
+                        trace_name=trace_name,
                     )
+                    if fb_res is not None:
+                        return fb_res
                 raise self._classify_error(exc) from exc
 
         raise self._classify_error(last_exc or RuntimeError("All Groq fallback models exhausted"))
@@ -413,13 +571,13 @@ class LLMService:
             raise
         except Exception as exc:
             LLM_REQUEST_DURATION.observe(time.perf_counter() - t0)
-            if self._is_rate_limit_error(exc) and settings.gemini_configured:
-                logger.warning(
-                    "Groq Vision '%s' hit 429 rate limit; failing over to Gemini '%s'.",
-                    chosen_model,
-                    settings.gemini_model,
-                )
-                return self._gemini_generate(
+            if self._is_rate_limit_error(exc) and (
+                settings.gemini_configured
+                or settings.mistral_configured
+                or settings.openrouter_configured
+            ):
+                fb_res = self._run_external_fallbacks(
+                    messages=messages,
                     prompt=prompt,
                     system_prompt=system_prompt,
                     image_bytes=image_bytes,
@@ -427,8 +585,10 @@ class LLMService:
                     temperature=0.15,
                     max_tokens=max_tokens,
                     json_mode=True,
-                    trace_name=f"{trace_name}-gemini-fallback",
+                    trace_name=trace_name,
                 )
+                if fb_res is not None:
+                    return fb_res
             raise self._classify_error(exc) from exc
 
     def transcribe_audio(
