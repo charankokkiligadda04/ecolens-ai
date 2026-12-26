@@ -53,40 +53,7 @@ ecolens-ai/
 └── monitoring/    # Prometheus & Grafana dashboard config
 ```
 
-## Local Development
 
-### Backend
-```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-# Set GROQ_API_KEY (and optional MONGODB_URI, LANGFUSE keys, JWT_SECRET) in backend/.env
-uvicorn main:app --reload
-```
-
-### Frontend
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:5173`.
-
-## Running Tests
-
-```powershell
-# Backend (13 tests: health, RAG, classification, safety, auth isolation, chat, voice, quiz)
-cd backend
-.venv\Scripts\pytest -v
-
-# Frontend (6 tests: navigation, 5-language switch, auth modal, clickable modals, gated actions, chat drawer)
-cd frontend
-npm test
-npm run build
-```
 
 ## Monitoring & Observability (Prometheus + Grafana)
 
@@ -148,4 +115,4 @@ EcoLens AI Backend (/metrics) ──▶ Prometheus (scrapes every 15s) ──▶
 - **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
 - **Frontend (Vercel):** `VITE_API_URL=https://ecolens-ai-vq66.onrender.com`.
 
-> Never commit `.env` files or expose API keys/database passwords in public repositories.
+> 
