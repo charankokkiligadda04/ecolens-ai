@@ -49,6 +49,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
   const [slowNote, setSlowNote] = useState(false);
   const [error, setError] = useState(null);
   const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const slowTimerRef = useRef(null);
 
   const handlePickFile = (file) => {
@@ -69,6 +70,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
     setSelectedFile(null);
     setPreviewUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
   };
 
   const startTimer = () => {
@@ -229,14 +231,43 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
                 {t.dropTitle}
               </p>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">{t.dropSub}</p>
-              <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-900/20 transition group-hover:scale-105">
-                <Camera className="h-3.5 w-3.5" />
-                {t.uploadBtn}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-900/20 transition hover:scale-105 active:scale-95"
+                >
+                  <UploadCloud className="h-3.5 w-3.5" />
+                  {t.uploadBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    cameraInputRef.current?.click();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-white/95 px-5 py-2.5 text-xs font-bold text-emerald-900 shadow-sm transition hover:scale-105 hover:bg-emerald-50 active:scale-95"
+                >
+                  <Camera className="h-3.5 w-3.5 text-emerald-600" />
+                  {t.takePhotoBtn}
+                </button>
               </div>
+              {/* Gallery / File Upload picker (NO capture attribute so phones open Gallery/Files!) */}
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={(e) => handlePickFile(e.target.files?.[0])}
+                className="hidden"
+              />
+              {/* Direct Rear Camera capture for mobile devices */}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
                 capture="environment"
                 onChange={(e) => handlePickFile(e.target.files?.[0])}
                 className="hidden"
