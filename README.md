@@ -38,7 +38,7 @@ AI-powered waste segregation and recycling assistant combining **Computer Vision
 - **Frontend:** React.js, Vite, Tailwind CSS, Recharts, Lucide Icons, `html-to-image` (deployed on **Vercel**)
 - **Backend:** Python 3.12, FastAPI, Uvicorn, PyJWT / bcrypt (deployed on **Render**)
 - **Database:** MongoDB Atlas (free M0 cluster, `waste_assistant` DB)
-- **AI, Vision & Voice:** Groq Cloud API (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b` → `openai/gpt-oss-120b` failover, `whisper-large-v3-turbo`), optional free Roboflow Serverless Segmentation (`taco-trash-annotations-in-context/16`), and `gTTS`
+- **AI, Vision & Voice (`₹0` 4-Provider Failover):** Groq Cloud (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b` → `120b`, `whisper-large-v3-turbo`) → **Google Gemini (`gemini-2.5-flash`)** → **Mistral (`pixtral-12b-2409`)** → **OpenRouter (`nemotron-nano-12b-v2-vl:free`)** + **Roboflow Serverless Segmentation** + thread-safe Singleflight TTL cache + `gTTS`
 - **RAG:** Markdown knowledge base (`docs/`, 50 chunks) with `sentence-transformers/all-MiniLM-L6-v2` + FAISS (local) and lightweight TF-IDF fallback (Render 512 MB free tier)
 - **Observability:** Langfuse Cloud LLM tracing + Prometheus `/metrics` + Grafana 5-panel dashboard (`monitoring/`)
 - **Testing & CI/CD:** `pytest` + `TestClient` (backend), `Vitest` + React Testing Library (frontend), GitHub auto-deploy to Vercel & Render
@@ -129,7 +129,7 @@ EcoLens AI Backend (/metrics) ──▶ Prometheus (scrapes every 15s) ──▶
 
 ## Environment Variables (Summary)
 
-- **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
+- **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
 - **Frontend (Vercel):** `VITE_API_URL=https://ecolens-ai-vq66.onrender.com`.
 
 > 
