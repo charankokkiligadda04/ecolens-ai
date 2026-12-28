@@ -33,6 +33,22 @@ export function clearAuthToken() {
   }
 }
 
+export function getDeviceId() {
+  try {
+    let id = localStorage.getItem(CLIENT_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `eco-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      localStorage.setItem(CLIENT_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "default-device";
+  }
+}
+
 export function getClientId() {
   try {
     const rawUser = localStorage.getItem(AUTH_USER_KEY);
@@ -70,7 +86,7 @@ async function request(path, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
   if (!headers.has("X-Client-Id")) {
-    headers.set("X-Client-Id", getClientId());
+    headers.set("X-Client-Id", getDeviceId());
   }
 
   let response;
