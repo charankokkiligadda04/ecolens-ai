@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
 import { ChatDrawer } from "./components/ChatDrawer";
 import { EcoBackdrop } from "./components/EcoBackdrop";
@@ -18,6 +19,16 @@ function AppShell() {
   const [lastResult, setLastResult] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [linkedItem, setLinkedItem] = useState(null);
+
+  useEffect(() => {
+    const pingVisit = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      api.visit().catch(() => {});
+    };
+    pingVisit();
+    const timer = window.setInterval(pingVisit, 180000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const openChatWithItem = (item) => {
     setLinkedItem(item);

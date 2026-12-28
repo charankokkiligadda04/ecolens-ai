@@ -131,6 +131,12 @@ async def signup(payload: SignupRequest) -> AuthResponse:
         password_hash=_hash_password(payload.password),
         preferred_language=lang,
     )
+    try:
+        from app.metrics import set_total_users
+
+        set_total_users(db.count_users())
+    except Exception:
+        pass
     token = _create_jwt(user_id=user_id, email=email, name=payload.name.strip())
     return AuthResponse(
         token=token,

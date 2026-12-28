@@ -69,6 +69,9 @@ async function request(path, options = {}) {
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
+  if (!headers.has("X-Client-Id")) {
+    headers.set("X-Client-Id", getClientId());
+  }
 
   let response;
   try {
@@ -106,6 +109,7 @@ async function request(path, options = {}) {
 
 export const api = {
   health: () => request("/health"),
+  visit: () => request("/api/visit", { method: "POST" }),
 
   signup: ({ name, email, password, preferred_language }) =>
     request("/api/auth/signup", {
