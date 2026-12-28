@@ -8,16 +8,23 @@
   }
 
   body {
-    background-color: #f3f8f5;
+    background-color: #eef4f7;
     background-image:
-      radial-gradient(ellipse 75% 48% at 50% -10%, rgba(16, 185, 129, 0.22), transparent 62%),
-      radial-gradient(ellipse 50% 42% at 92% 12%, rgba(20, 184, 166, 0.14), transparent 58%),
-      radial-gradient(ellipse 46% 38% at 4% 45%, rgba(56, 189, 248, 0.10), transparent 55%),
-      radial-gradient(ellipse 50% 42% at 88% 92%, rgba(245, 158, 11, 0.09), transparent 56%),
-      radial-gradient(rgba(6, 78, 59, 0.065) 1px, transparent 1px);
-    background-size: auto, auto, auto, auto, 26px 26px;
+      radial-gradient(ellipse 70% 45% at 12% -8%, rgba(6, 182, 212, 0.20), transparent 60%),
+      radial-gradient(ellipse 55% 42% at 92% 6%, rgba(16, 185, 129, 0.16), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 82% 102%, rgba(99, 102, 241, 0.10), transparent 60%),
+      linear-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+    background-size: auto, auto, auto, 48px 48px, 48px 48px;
     background-attachment: scroll;
     min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Space Grotesk", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
   @media (min-width: 768px) {
@@ -28,46 +35,79 @@
 }
 
 @layer components {
+  /* Core surface: crisp lab panel instead of the old soft rounded card */
   .eco-card {
-    @apply bg-white/90 backdrop-blur-2xl border border-white/95 rounded-[1.75rem] shadow-[0_14px_38px_-16px_rgba(6,78,59,0.14),0_2px_8px_-2px_rgba(15,23,42,0.05)] ring-1 ring-emerald-950/[0.06] transition-all duration-300;
+    @apply relative rounded-2xl border border-slate-200/80 bg-white/85 shadow-[0_14px_38px_-18px_rgba(8,51,68,0.22),0_2px_6px_-2px_rgba(15,23,42,0.05)] backdrop-blur-xl transition-all duration-300;
   }
 
   .eco-card-hover {
-    @apply eco-card hover:-translate-y-1.5 hover:shadow-[0_24px_48px_-16px_rgba(5,150,105,0.22),0_4px_12px_-2px_rgba(6,78,59,0.08)] hover:ring-emerald-500/25;
+    @apply eco-card hover:-translate-y-1 hover:border-cyan-300/80 hover:shadow-[0_24px_48px_-18px_rgba(6,182,212,0.30)];
   }
 
   .eco-gradient-text {
-    @apply bg-gradient-to-r from-emerald-950 via-emerald-700 to-teal-600 bg-clip-text text-transparent;
+    @apply bg-gradient-to-br from-slate-900 via-teal-700 to-cyan-600 bg-clip-text text-transparent;
   }
 
   .eco-btn-primary {
-    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(5,150,105,0.55)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-emerald-400 hover:via-emerald-500 hover:to-teal-600 hover:shadow-[0_16px_32px_-10px_rgba(5,150,105,0.65)] active:translate-y-0 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
-  }
-
-  .eco-btn-primary::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 50%, transparent 75%);
-    transform: translateX(-130%);
-    transition: transform 0.65s ease;
-    pointer-events: none;
-  }
-
-  .eco-btn-primary:hover::after {
-    transform: translateX(130%);
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(6,182,212,0.7)] ring-1 ring-white/30 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-10px_rgba(6,182,212,0.75)] active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .eco-btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-950/10 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50/90 hover:text-emerald-900 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300/90 bg-white/85 px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-cyan-50/80 hover:text-teal-900 disabled:opacity-50;
   }
 
   .eco-input {
-    @apply w-full rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/15;
+    @apply w-full rounded-xl border border-slate-300/80 bg-white/90 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] outline-none transition-all focus:border-cyan-500 focus:bg-white focus:ring-4 focus:ring-cyan-500/15;
   }
 
   .eco-pill {
     @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold;
+  }
+
+  /* Techy HUD corner brackets */
+  .tech-frame {
+    @apply relative;
+  }
+
+  .tech-frame::before,
+  .tech-frame::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+    transition: border-color 0.3s ease;
+  }
+
+  .tech-frame::before {
+    top: 10px;
+    left: 10px;
+    border-top: 2px solid rgba(6, 182, 212, 0.55);
+    border-left: 2px solid rgba(6, 182, 212, 0.55);
+    border-top-left-radius: 8px;
+  }
+
+  .tech-frame::after {
+    right: 10px;
+    bottom: 10px;
+    border-right: 2px solid rgba(6, 182, 212, 0.55);
+    border-bottom: 2px solid rgba(6, 182, 212, 0.55);
+    border-bottom-right-radius: 8px;
+  }
+
+  .tech-frame:hover::before,
+  .tech-frame:hover::after {
+    border-color: rgba(6, 182, 212, 0.95);
+  }
+
+  .tech-chip {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-950/[0.04] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-800;
+  }
+
+  /* Smooth page transition wrapper */
+  .page-transition {
+    animation: pageInSoft 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: opacity, transform;
   }
 }
 
@@ -80,52 +120,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(6, 78, 59, 0.2);
+  background: rgba(8, 145, 178, 0.28);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(6, 78, 59, 0.36);
-}
-
-/* Smooth animated environmental backdrop motion (Ken Burns + gentle drifting icons) */
-@keyframes kenBurns {
-  0% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: scale(1.07) translate3d(-1.2%, -1%, 0);
-  }
-  100% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-}
-
-@keyframes driftFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-    opacity: 0.2;
-  }
-  50% {
-    transform: translate3d(8px, -18px, 0) rotate(10deg);
-    opacity: 0.38;
-  }
-}
-
-.animate-ken-burns {
-  animation: kenBurns 22s ease-in-out infinite;
-}
-
-.animate-drift-1 {
-  animation: driftFloat 9s ease-in-out infinite;
-}
-.animate-drift-2 {
-  animation: driftFloat 12s ease-in-out 2s infinite;
-}
-.animate-drift-3 {
-  animation: driftFloat 10.5s ease-in-out 4s infinite;
-}
-.animate-drift-4 {
-  animation: driftFloat 13.5s ease-in-out 1s infinite;
+  background: rgba(8, 145, 178, 0.45);
 }
 
 @keyframes fadeUpSoft {
@@ -143,13 +142,72 @@
   animation: fadeUpSoft 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes pageInSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes driftFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(8px, -18px, 0) rotate(10deg);
+    opacity: 0.45;
+  }
+}
+
+.animate-drift-1 {
+  animation: driftFloat 9s ease-in-out infinite;
+}
+.animate-drift-2 {
+  animation: driftFloat 12s ease-in-out 2s infinite;
+}
+.animate-drift-3 {
+  animation: driftFloat 10.5s ease-in-out 4s infinite;
+}
+.animate-drift-4 {
+  animation: driftFloat 13.5s ease-in-out 1s infinite;
+}
+
+/* Smooth colour / elevation changes across interactive elements */
+button,
+a,
+select,
+input,
+textarea {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-ken-burns,
   .animate-drift-1,
   .animate-drift-2,
   .animate-drift-3,
   .animate-drift-4,
-  .animate-fade-up {
+  .animate-fade-up,
+  .animate-page-in,
+  .animate-scanline,
+  .animate-grid-shift,
+  .page-transition {
     animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }

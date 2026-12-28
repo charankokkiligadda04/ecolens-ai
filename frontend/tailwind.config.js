@@ -5,32 +5,49 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          '"Plus Jakarta Sans"',
+          '"Space Grotesk"',
           '"Noto Sans Telugu"',
           '"Noto Sans Devanagari"',
           "system-ui",
           "sans-serif",
         ],
+        display: [
+          '"Space Grotesk"',
+          '"Noto Sans Telugu"',
+          '"Noto Sans Devanagari"',
+          "system-ui",
+          "sans-serif",
+        ],
+        mono: [
+          '"JetBrains Mono"',
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "monospace",
+        ],
       },
       colors: {
         eco: {
-          50: "#ecfdf5",
-          100: "#d1fae5",
-          200: "#a7f3d0",
-          500: "#10b981",
-          600: "#059669",
-          700: "#047857",
-          800: "#065f46",
-          900: "#064e3b",
-          950: "#022c22",
+          50: "#ecfeff",
+          100: "#cffafe",
+          200: "#a5f3fc",
+          300: "#67e8f9",
+          400: "#22d3ee",
+          500: "#06b6d4",
+          600: "#0891b2",
+          700: "#0e7490",
+          800: "#155e75",
+          900: "#164e63",
+          950: "#083344",
         },
       },
       boxShadow: {
         glass:
-          "0 1px 0 0 rgba(255,255,255,0.85) inset, 0 12px 36px -14px rgba(6, 78, 59, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.04)",
+          "0 1px 0 0 rgba(255,255,255,0.85) inset, 0 12px 36px -14px rgba(8, 51, 68, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.05)",
         "glass-hover":
-          "0 1px 0 0 rgba(255,255,255,0.95) inset, 0 22px 48px -16px rgba(6, 78, 59, 0.22), 0 8px 20px -6px rgba(16, 185, 129, 0.10)",
-        glow: "0 0 0 1px rgba(16, 185, 129, 0.25), 0 18px 46px -14px rgba(16, 185, 129, 0.32)",
+          "0 1px 0 0 rgba(255,255,255,0.95) inset, 0 22px 48px -16px rgba(8, 145, 178, 0.25), 0 8px 20px -6px rgba(6, 182, 212, 0.12)",
+        glow: "0 0 0 1px rgba(6, 182, 212, 0.3), 0 18px 46px -14px rgba(6, 182, 212, 0.35)",
+        console: "0 16px 40px -18px rgba(2, 6, 23, 0.55)",
       },
       keyframes: {
         scanBeam: {
@@ -55,6 +72,28 @@ export default {
           "0%, 100%": { height: "6px" },
           "50%": { height: "18px" },
         },
+        pageIn: {
+          "0%": { opacity: "0", transform: "translateY(14px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        sweep: {
+          "0%": { transform: "translateX(-120%)" },
+          "100%": { transform: "translateX(320%)" },
+        },
+        menuIn: {
+          "0%": { opacity: "0", transform: "translateY(-8px) scale(0.97)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        scanline: {
+          "0%": { transform: "translateY(-10vh)", opacity: "0" },
+          "10%": { opacity: "0.55" },
+          "90%": { opacity: "0.55" },
+          "100%": { transform: "translateY(110vh)", opacity: "0" },
+        },
+        gridShift: {
+          "0%": { backgroundPosition: "0 0" },
+          "100%": { backgroundPosition: "48px 48px" },
+        },
       },
       animation: {
         "scan-beam": "scanBeam 1.85s ease-in-out infinite",
@@ -64,6 +103,11 @@ export default {
         "eq-1": "eqBar 0.75s ease-in-out infinite",
         "eq-2": "eqBar 0.75s ease-in-out 0.18s infinite",
         "eq-3": "eqBar 0.75s ease-in-out 0.36s infinite",
+        "page-in": "pageIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "menu-in": "menuIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both",
+        sweep: "sweep 3.2s ease-in-out infinite",
+        scanline: "scanline 9s linear infinite",
+        "grid-shift": "gridShift 8s linear infinite",
       },
     },
   },

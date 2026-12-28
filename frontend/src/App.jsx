@@ -49,20 +49,22 @@ function AppShell() {
       <Navbar activeTab={activeTab} onChangeTab={setActiveTab} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-16 md:pt-8">
-        {activeTab === "scan" && (
-          <ScanPage
-            lastResult={lastResult}
-            onResultChange={setLastResult}
-            onAskChat={openChatWithItem}
-            onNavigate={handleNavigate}
-          />
-        )}
-        {activeTab === "tools" && <ToolsPage initialSub={toolsSub} />}
-        {activeTab === "insights" && <InsightsPage onAskChat={openChatWithItem} />}
-        {activeTab === "learn" && <LearnPage initialSub={learnSub} />}
+        <div key={activeTab} className="page-transition">
+          {activeTab === "scan" && (
+            <ScanPage
+              lastResult={lastResult}
+              onResultChange={setLastResult}
+              onAskChat={openChatWithItem}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeTab === "tools" && <ToolsPage initialSub={toolsSub} />}
+          {activeTab === "insights" && <InsightsPage onAskChat={openChatWithItem} />}
+          {activeTab === "learn" && <LearnPage initialSub={learnSub} />}
+        </div>
       </main>
 
-      <footer className="hidden border-t border-emerald-950/[0.06] py-5 text-center text-xs text-slate-400 md:block">
+      <footer className="hidden border-t border-cyan-900/10 py-5 text-center font-mono text-[11px] tracking-wide text-slate-500 md:block">
         {t.footer}
       </footer>
 

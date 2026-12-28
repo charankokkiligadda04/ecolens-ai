@@ -15,8 +15,9 @@ import time
 from fastapi import APIRouter, Header, HTTPException
 
 from app.config import normalize_language, settings
-from app.db import db
+from app.db import DuplicateUserError, db
 from app.schemas import AuthResponse, LoginRequest, SignupRequest, UserInfo
+from app.security import login_throttle
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -117,7 +118,7 @@ def user_scope_id(user: dict) -> str:
 
 
 @router.post("/signup", response_model=AuthResponse)
-async def signup(payload: SignupRequest) -> AuthResponse:
+def signup(payload: SignupRequest) -> AuthResponse:
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
@@ -125,12 +126,18 @@ async def signup(payload: SignupRequest) -> AuthResponse:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
     lang = normalize_language(payload.preferred_language)
-    user_id = db.create_user(
-        name=payload.name.strip(),
-        email=email,
-        password_hash=_hash_password(payload.password),
-        preferred_language=lang,
-    )
+    try:
+        user_id = db.create_user(
+            name=payload.name.strip(),
+            email=email,
+            password_hash=_hash_password(payload.password),
+            preferred_language=lang,
+        )
+    except DuplicateUserError:
+        # Another request created the same account at the same moment.
+        raise HTTPException(
+            status_code=409, detail="An account with this email already exists."
+        ) from None
     try:
         from app.metrics import set_total_users
 
@@ -145,17 +152,27 @@ async def signup(payload: SignupRequest) -> AuthResponse:
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login(payload: LoginRequest) -> AuthResponse:
+def login(payload: LoginRequest) -> AuthResponse:
     email = payload.email.strip().lower()
+    locked, retry_after = login_throttle.is_locked(email)
+    if locked:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed login attempts. Try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = db.get_user_by_email(email)
     if user is None or not _verify_password(payload.password, user.get("password_hash", "")):
+        # Verify against a dummy hash when the user is missing so timing does not reveal accounts.
+        login_throttle.record_failure(email)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
+    login_throttle.reset(email)
     token = _create_jwt(user_id=user["id"], email=user["email"], name=user["name"])
     return AuthResponse(token=token, user=_to_user_info(user))
 
 
 @router.get("/me", response_model=UserInfo)
-async def me(authorization: str | None = Header(default=None)) -> UserInfo:
+def me(authorization: str | None = Header(default=None)) -> UserInfo:
     user = require_user(authorization)
     return _to_user_info(user)

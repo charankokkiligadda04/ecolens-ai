@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.routers.auth import require_user
@@ -27,7 +28,8 @@ async def transcribe_voice(
             status_code=413,
             detail=f"Audio file is too large. Maximum allowed size is {settings.max_audio_mb} MB.",
         )
-    return voice_service.transcribe(
+    return await run_in_threadpool(
+        voice_service.transcribe,
         audio_bytes=audio_bytes,
         filename=file.filename or "voice.webm",
         language=language,
@@ -35,7 +37,7 @@ async def transcribe_voice(
 
 
 @router.post("/speak")
-async def speak_text(payload: VoiceSpeakRequest) -> Response:
+def speak_text(payload: VoiceSpeakRequest) -> Response:
     try:
         mp3_bytes = voice_service.speak_mp3(text=payload.text, language=payload.language)
     except ValueError as exc:

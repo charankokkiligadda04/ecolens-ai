@@ -13,6 +13,10 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
+class DuplicateUserError(RuntimeError):
+    """Raised when two concurrent signups try to claim the same email."""
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -357,15 +361,38 @@ class Database:
     def create_user(
         self, name: str, email: str, password_hash: str, preferred_language: str = "en"
     ) -> str:
-        return self._insert(
-            "users",
-            {
+        normalized = email.strip().lower()
+        if self._mode == "mongodb" and self._db is not None:
+            from pymongo.errors import DuplicateKeyError
+
+            try:
+                result = self._db["users"].insert_one(
+                    {
+                        "name": name,
+                        "email": normalized,
+                        "password_hash": password_hash,
+                        "preferred_language": preferred_language,
+                        "created_at": utcnow(),
+                    }
+                )
+                return str(result.inserted_id)
+            except DuplicateKeyError as exc:
+                raise DuplicateUserError(normalized) from exc
+        # Memory fallback: check-and-insert atomically under the lock so two
+        # simultaneous signups cannot both create the same account.
+        with self._lock:
+            if any(u.get("email") == normalized for u in self._mem["users"]):
+                raise DuplicateUserError(normalized)
+            doc = {
+                "_id": uuid.uuid4().hex,
                 "name": name,
-                "email": email.strip().lower(),
+                "email": normalized,
                 "password_hash": password_hash,
                 "preferred_language": preferred_language,
-            },
-        )
+                "created_at": utcnow(),
+            }
+            self._mem["users"].append(doc)
+            return doc["_id"]
 
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         normalized = email.strip().lower()

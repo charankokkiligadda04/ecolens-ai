@@ -27,6 +27,7 @@ from app.metrics import (
     set_total_users,
 )
 from app.routers import auth, chat, classify, engagement, guides, history, tools, voice
+from app.security import SECURITY_HEADERS, ai_rate_limiter
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
 
@@ -40,6 +41,11 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("Starting %s backend...", settings.app_name)
+    if settings.jwt_secret == "ecolens-dev-secret-change-in-production":
+        logger.warning(
+            "JWT_SECRET is using the built-in development value. "
+            "Set a long random JWT_SECRET in backend/.env before going live."
+        )
     rag_service.initialize()
     try:
         set_total_users(db.count_users())
@@ -105,6 +111,42 @@ def _safe_get_route_name(scope, routes, route_name=None):
 
 _prom_routing._get_route_name = _safe_get_route_name
 Instrumentator().instrument(app).expose(app)
+
+
+@app.middleware("http")
+async def security_guard(request: Request, call_next):
+    """Add security headers and limit AI endpoint calls per signed-in account."""
+    path = request.url.path
+    ai_prefixes = (
+        "/api/classify",
+        "/api/chat",
+        "/api/voice",
+        "/api/composting",
+        "/api/reuse",
+        "/api/plans",
+        "/api/posters",
+        "/api/quiz",
+    )
+    if request.method != "OPTIONS" and path.startswith(ai_prefixes):
+        auth_header = request.headers.get("authorization") or ""
+        client_id = (request.headers.get("x-client-id") or "").strip()
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        ip = forwarded or (request.client.host if request.client else "unknown")
+        identity = auth_header or client_id or ip
+        allowed, retry_after = ai_rate_limiter.check(identity)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": "You are sending requests too fast. Please wait a moment and try again.",
+                    "code": "RATE_LIMITED",
+                },
+                headers={"Retry-After": str(retry_after)},
+            )
+    response = await call_next(request)
+    for header, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(header, value)
+    return response
 
 
 @app.middleware("http")

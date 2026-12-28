@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.routers.auth import require_user, user_scope_id
@@ -38,7 +39,9 @@ async def classify_image(
         )
 
     mime = "image/jpeg" if content_type == "image/jpg" else content_type
-    return waste_service.classify_image(
+    # Run the blocking AI call in the threadpool so other users are served concurrently.
+    return await run_in_threadpool(
+        waste_service.classify_image,
         image_bytes=image_bytes,
         mime_type=mime,
         filename=file.filename or "waste_photo.jpg",
@@ -48,7 +51,7 @@ async def classify_image(
 
 
 @router.post("/text", response_model=ClassificationResponse)
-async def classify_text(
+def classify_text(
     payload: TextClassifyRequest,
     user: dict = Depends(require_user),
 ) -> ClassificationResponse:

@@ -181,7 +181,7 @@ class LLMService:
         return status == 429 or "rate_limit" in msg or "429" in msg
 
     def _fallback_models(self, primary_model: str) -> list[str]:
-        candidates = [primary_model, "openai/gpt-oss-120b", settings.groq_vision_model]
+        candidates = [primary_model, settings.groq_vision_model, "openai/gpt-oss-20b"]
         seen: list[str] = []
         for m in candidates:
             if m and m not in seen:
