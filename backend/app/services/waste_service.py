@@ -781,23 +781,28 @@ class WasteService:
         try:
             detect_json = extract_json(raw_detect)
         except ValueError as exc:
-            logger.warning("Pass 1 JSON parse failed (%s); retrying once.", exc)
+            logger.warning("Pass 1 JSON parse failed (%s); retrying via external vision fallback.", exc)
             try:
                 raw_detect = llm_service.analyze_image(
                     image_bytes,
                     mime_type,
-                    detect_prompt + "\nIMPORTANT: Output ONLY strict valid JSON with no trailing commas or commentary.",
+                    detect_prompt + "\nIMPORTANT: Output ONLY strict valid JSON (max 6 items) with no trailing commas or commentary.",
                     system_prompt="Return ONLY a valid JSON object matching the exact requested schema.",
-                    max_tokens=720,
+                    max_tokens=1600,
                     trace_name="vision-detect-items-retry",
+                    prefer_fallback=True,
                 )
                 detect_json = extract_json(raw_detect)
-            except ValueError as retry_exc:
-                from app.services.llm_service import LLMCallError
+            except Exception as retry_exc:
+                if rf_items:
+                    logger.warning("Pass 1 fallback failed (%s); continuing with %d Roboflow polygons.", retry_exc, len(rf_items))
+                    detect_json = {"is_waste_related": True, "needs_retake": False, "detected": rf_items}
+                else:
+                    from app.services.llm_service import LLMCallError
 
-                raise LLMCallError(
-                    "The AI vision model returned an unreadable response for this photo. Please tap Try again."
-                ) from retry_exc
+                    raise LLMCallError(
+                        "The AI vision model returned an unreadable response for this photo. Please tap Try again."
+                    ) from retry_exc
 
         is_waste = detect_json.get("is_waste_related", True)
         if (
