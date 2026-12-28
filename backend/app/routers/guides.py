@@ -79,7 +79,7 @@ def _parse_translated_markdown(text: str) -> list[dict[str, str]]:
 
 
 @router.get("")
-async def list_guides() -> dict:
+def list_guides() -> dict:
     return {
         "categories": CATEGORY_META,
         "guides": rag_service.list_guides(),
@@ -87,7 +87,7 @@ async def list_guides() -> dict:
 
 
 @router.get("/{material}")
-async def get_guide(
+def get_guide(
     material: str,
     lang: str = Query("en"),
 ) -> dict:

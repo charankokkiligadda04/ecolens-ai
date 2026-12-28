@@ -91,9 +91,21 @@ _total_users_val: int = 0
 def set_total_users(count: int) -> int:
     """Update the registered (existing) users gauge."""
     global _total_users_val
-    _total_users_val = max(0, int(count))
-    TOTAL_USERS.set(_total_users_val)
-    return _total_users_val
+    with _active_lock:
+        _total_users_val = max(0, int(count))
+        val = _total_users_val
+    TOTAL_USERS.set(val)
+    return val
+
+
+def increment_total_users() -> int:
+    """Atomically increment the registered users gauge without an extra DB count query."""
+    global _total_users_val
+    with _active_lock:
+        _total_users_val += 1
+        val = _total_users_val
+    TOTAL_USERS.set(val)
+    return val
 
 
 def get_total_users_cached() -> int:

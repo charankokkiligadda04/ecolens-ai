@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["Sustainability Tools"])
 
 
 @router.post("/composting")
-async def generate_composting(
+def generate_composting(
     payload: CompostRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -25,7 +25,7 @@ async def generate_composting(
 
 
 @router.post("/reuse")
-async def generate_reuse(
+def generate_reuse(
     payload: ReuseRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -37,7 +37,7 @@ async def generate_reuse(
 
 
 @router.post("/plans/household")
-async def create_household_plan(
+def create_household_plan(
     payload: HouseholdPlanRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -52,7 +52,7 @@ async def create_household_plan(
 
 
 @router.get("/plans")
-async def list_household_plans(
+def list_household_plans(
     limit: int = Query(10, ge=1, le=50),
     user: dict = Depends(require_user),
 ) -> dict:

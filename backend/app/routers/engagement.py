@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["Posters & Quizzes"])
 
 
 @router.post("/posters/generate")
-async def generate_poster(
+def generate_poster(
     payload: PosterRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -26,7 +26,7 @@ async def generate_poster(
 
 
 @router.get("/posters")
-async def list_posters(
+def list_posters(
     limit: int = Query(10, ge=1, le=50),
     user: dict = Depends(require_user),
 ) -> dict:
@@ -34,7 +34,7 @@ async def list_posters(
 
 
 @router.post("/quiz/generate")
-async def generate_quiz(
+def generate_quiz(
     payload: QuizGenerateRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -48,7 +48,7 @@ async def generate_quiz(
 
 
 @router.post("/quiz/submit")
-async def submit_quiz(
+def submit_quiz(
     payload: QuizSubmitRequest,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -103,7 +103,7 @@ async def submit_quiz(
 
 
 @router.get("/quiz/history")
-async def quiz_history(
+def quiz_history(
     limit: int = Query(20, ge=1, le=50),
     user: dict = Depends(require_user),
 ) -> dict:

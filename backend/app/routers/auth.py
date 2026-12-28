@@ -117,7 +117,7 @@ def user_scope_id(user: dict) -> str:
 
 
 @router.post("/signup", response_model=AuthResponse)
-async def signup(payload: SignupRequest) -> AuthResponse:
+def signup(payload: SignupRequest) -> AuthResponse:
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
@@ -132,9 +132,9 @@ async def signup(payload: SignupRequest) -> AuthResponse:
         preferred_language=lang,
     )
     try:
-        from app.metrics import set_total_users
+        from app.metrics import increment_total_users
 
-        set_total_users(db.count_users())
+        increment_total_users()
     except Exception:
         pass
     token = _create_jwt(user_id=user_id, email=email, name=payload.name.strip())
@@ -145,7 +145,7 @@ async def signup(payload: SignupRequest) -> AuthResponse:
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login(payload: LoginRequest) -> AuthResponse:
+def login(payload: LoginRequest) -> AuthResponse:
     email = payload.email.strip().lower()
     user = db.get_user_by_email(email)
     if user is None or not _verify_password(payload.password, user.get("password_hash", "")):
@@ -156,6 +156,6 @@ async def login(payload: LoginRequest) -> AuthResponse:
 
 
 @router.get("/me", response_model=UserInfo)
-async def me(authorization: str | None = Header(default=None)) -> UserInfo:
+def me(authorization: str | None = Header(default=None)) -> UserInfo:
     user = require_user(authorization)
     return _to_user_info(user)

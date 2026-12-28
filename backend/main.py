@@ -40,6 +40,13 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("Starting %s backend...", settings.app_name)
+    try:
+        import anyio
+
+        # Expand worker thread pool so 100 concurrent sync DB/AI/auth requests do not stall event loop
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 80
+    except Exception as exc:
+        logger.warning("Could not tune thread limiter: %s", exc)
     rag_service.initialize()
     try:
         set_total_users(db.count_users())

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/chat", tags=["Eco-Chatbot"])
 
 
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest, user: dict = Depends(require_user)) -> ChatResponse:
+def chat(payload: ChatRequest, user: dict = Depends(require_user)) -> ChatResponse:
     return chat_service.reply(
         message=payload.message.strip(),
         session_id=payload.session_id,
@@ -25,7 +25,7 @@ async def chat(payload: ChatRequest, user: dict = Depends(require_user)) -> Chat
 
 
 @router.get("/sessions")
-async def list_sessions(
+def list_sessions(
     limit: int = Query(30, ge=1, le=100),
     user: dict = Depends(require_user),
 ) -> dict:
@@ -45,7 +45,7 @@ async def list_sessions(
 
 
 @router.get("/sessions/{session_id}")
-async def get_session(
+def get_session(
     session_id: str,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -56,7 +56,7 @@ async def get_session(
 
 
 @router.delete("/sessions/{session_id}")
-async def delete_session(
+def delete_session(
     session_id: str,
     user: dict = Depends(require_user),
 ) -> dict:

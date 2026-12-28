@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["History & Insights"])
 
 
 @router.get("/history")
-async def get_history(
+def get_history(
     category: str | None = Query(None),
     search: str | None = Query(None),
     limit: int = Query(50, ge=1, le=200),
@@ -30,7 +30,7 @@ async def get_history(
 
 
 @router.delete("/history/{record_id}")
-async def delete_history_item(
+def delete_history_item(
     record_id: str,
     user: dict = Depends(require_user),
 ) -> dict:
@@ -41,7 +41,7 @@ async def delete_history_item(
 
 
 @router.get("/summary")
-async def get_summary(
+def get_summary(
     period: Literal["daily", "weekly"] = Query("weekly"),
     language: str = Query("en"),
     user: dict = Depends(require_user),

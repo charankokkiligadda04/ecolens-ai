@@ -2,14 +2,63 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 from app.config import language_name, normalize_language, settings
 from app.db import db, utcnow
 from app.schemas import ChatResponse, RAGSource
 from app.services.llm_service import llm_service
 from app.services.rag_service import rag_service
 
+_CHAT_CACHE_TTL_S = 900.0  # 15 min cache for identical single-turn context-free questions
+_CHAT_CACHE_MAX = 200
+
 
 class ChatService:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._cache: dict[tuple[str, str], tuple[float, str]] = {}
+        self._inflight: dict[tuple[str, str], threading.Event] = {}
+
+    def _call_llm_coalesced(self, cache_key: tuple[str, str] | None, llm_messages: list[dict]) -> str:
+        if cache_key is None:
+            return llm_service.chat_text(
+                llm_messages,
+                temperature=0.35,
+                max_tokens=700,
+                trace_name="eco-chatbot-rag",
+            )
+        while True:
+            with self._lock:
+                cached = self._cache.get(cache_key)
+                if cached and (time.monotonic() - cached[0]) < _CHAT_CACHE_TTL_S:
+                    return cached[1]
+                evt = self._inflight.get(cache_key)
+                if evt is None:
+                    evt = threading.Event()
+                    self._inflight[cache_key] = evt
+                    is_owner = True
+                    break
+                is_owner = False
+            evt.wait(timeout=35.0)
+        try:
+            reply = llm_service.chat_text(
+                llm_messages,
+                temperature=0.35,
+                max_tokens=700,
+                trace_name="eco-chatbot-rag",
+            )
+            with self._lock:
+                if len(self._cache) >= _CHAT_CACHE_MAX:
+                    oldest_key = min(self._cache, key=lambda k: self._cache[k][0])
+                    self._cache.pop(oldest_key, None)
+                self._cache[cache_key] = (time.monotonic(), reply)
+            return reply
+        finally:
+            with self._lock:
+                self._inflight.pop(cache_key, None)
+            evt.set()
     def reply(
         self,
         *,
@@ -96,12 +145,9 @@ class ChatService:
                 llm_messages.append({"role": m["role"], "content": m["content"]})
         llm_messages.append({"role": "user", "content": message})
 
-        assistant_reply = llm_service.chat_text(
-            llm_messages,
-            temperature=0.35,
-            max_tokens=700,
-            trace_name="eco-chatbot-rag",
-        )
+        is_single_turn_public = (not recent_messages) and (not linked_item_name)
+        cache_key = (" ".join(message.lower().split()), lang) if is_single_turn_public else None
+        assistant_reply = self._call_llm_coalesced(cache_key, llm_messages)
 
         db.append_chat_message(session_id, "user", message, input_mode=input_mode)
         db.append_chat_message(
