@@ -38,8 +38,11 @@ class LLMCallError(RuntimeError):
 
 
 def extract_json(raw: str) -> dict[str, Any]:
-    """Extract a JSON object cleanly from LLM output (tolerates code fences & <think> blocks)."""
+    """Extract a JSON object cleanly from LLM output (tolerates code fences, trailing commas & <think> blocks)."""
     cleaned = re.sub(r"<think>[\s\S]*?</think>", "", raw or "", flags=re.IGNORECASE).strip()
+    # Handle truncated/unclosed <think> block safely
+    if cleaned.lower().startswith("<think>") and "{" in cleaned:
+        cleaned = cleaned[cleaned.find("{") :]
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
@@ -51,7 +54,13 @@ def extract_json(raw: str) -> dict[str, Any]:
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     if start != -1 and end != -1 and end > start:
-        return json.loads(cleaned[start : end + 1])
+        snippet = cleaned[start : end + 1]
+        try:
+            return json.loads(snippet)
+        except json.JSONDecodeError:
+            # Strip trailing commas before } or ] (common LLM glitch)
+            fixed = re.sub(r",\s*([}\]])", r"\1", snippet)
+            return json.loads(fixed)
     raise ValueError(f"Could not parse JSON object from LLM output: {cleaned[:200]}")
 
 
@@ -533,10 +542,9 @@ class LLMService:
         system_prompt: str = "",
         max_tokens: int = 1400,
         trace_name: str = "groq-vision",
+        prefer_fallback: bool = False,
     ) -> str:
-        """Analyze any new, unseen waste photo directly via Groq Multimodal Vision."""
-        client = self._get_groq()
-        chosen_model = settings.groq_vision_model
+        """Analyze any new, unseen waste photo directly via Groq Multimodal Vision (with external fallback)."""
         b64 = base64.b64encode(image_bytes).decode("utf-8")
         data_url = f"data:{mime_type};base64,{b64}"
 
@@ -552,6 +560,28 @@ class LLMService:
                 ],
             }
         )
+
+        if prefer_fallback and (
+            settings.gemini_configured
+            or settings.mistral_configured
+            or settings.openrouter_configured
+        ):
+            fb_res = self._run_external_fallbacks(
+                messages=messages,
+                prompt=prompt,
+                system_prompt=system_prompt,
+                image_bytes=image_bytes,
+                mime_type=mime_type,
+                temperature=0.15,
+                max_tokens=max_tokens,
+                json_mode=True,
+                trace_name=trace_name,
+            )
+            if fb_res is not None:
+                return fb_res
+
+        client = self._get_groq()
+        chosen_model = settings.groq_vision_model
 
         t0 = time.perf_counter()
         try:

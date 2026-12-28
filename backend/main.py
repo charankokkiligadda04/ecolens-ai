@@ -46,6 +46,13 @@ async def lifespan(_: FastAPI):
             "JWT_SECRET is using the built-in development value. "
             "Set a long random JWT_SECRET in backend/.env before going live."
         )
+    try:
+        import anyio
+
+        # Expand worker thread pool so 100 concurrent sync DB/AI/auth requests stay responsive
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 80
+    except Exception as exc:
+        logger.warning("Could not tune thread limiter: %s", exc)
     rag_service.initialize()
     try:
         set_total_users(db.count_users())
@@ -179,6 +186,24 @@ async def handle_llm_rate_limit(_: Request, exc: LLMRateLimitError) -> JSONRespo
 @app.exception_handler(LLMCallError)
 async def handle_llm_error(_: Request, exc: LLMCallError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc), "code": "GROQ_UPSTREAM_ERROR"})
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error on %s %s: %s", request.method, request.url.path, exc)
+    headers = {}
+    origin = request.headers.get("origin") or ""
+    if origin and (origin in settings.cors_origins or _is_local_dev):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "The server hit a temporary error while processing that request. Please try again in a moment.",
+            "code": "INTERNAL_ERROR",
+        },
+        headers=headers,
+    )
 
 
 # --- Health Check (PPT Slide 84) ---

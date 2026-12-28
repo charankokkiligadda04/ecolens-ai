@@ -33,6 +33,22 @@ export function clearAuthToken() {
   }
 }
 
+export function getDeviceId() {
+  try {
+    let id = localStorage.getItem(CLIENT_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `eco-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      localStorage.setItem(CLIENT_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "default-device";
+  }
+}
+
 export function getClientId() {
   try {
     const rawUser = localStorage.getItem(AUTH_USER_KEY);
@@ -70,21 +86,34 @@ async function request(path, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
   if (!headers.has("X-Client-Id")) {
-    headers.set("X-Client-Id", getClientId());
+    headers.set("X-Client-Id", getDeviceId());
   }
 
   let response;
+  const doFetch = () => fetch(url, { ...options, headers });
   try {
-    response = await fetch(url, { ...options, headers });
+    response = await doFetch();
   } catch {
     const isLocal = /localhost|127\.0\.0\.1/.test(API_BASE);
-    throw new ApiError(
-      isLocal
-        ? "Could not reach the EcoLens backend server. Make sure FastAPI is running on localhost:8000."
-        : "The live AI server is waking up (free tier takes ~30–50 seconds after being idle). Please wait a moment and try again.",
-      0,
-      "NETWORK_ERROR"
-    );
+    if (!isLocal) {
+      // Single quiet retry for transient mobile/cloud/wake-up hiccups
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      try {
+        response = await doFetch();
+      } catch {
+        throw new ApiError(
+          "Could not reach the live AI server (connection timed out or server is busy/waking up). Please wait a few seconds and tap Try again.",
+          0,
+          "NETWORK_ERROR"
+        );
+      }
+    } else {
+      throw new ApiError(
+        "Could not reach the EcoLens backend server. Make sure FastAPI is running on localhost:8000.",
+        0,
+        "NETWORK_ERROR"
+      );
+    }
   }
 
   const contentType = response.headers.get("content-type") || "";

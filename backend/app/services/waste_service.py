@@ -778,7 +778,31 @@ class WasteService:
             max_tokens=620,
             trace_name="vision-detect-items",
         )
-        detect_json = extract_json(raw_detect)
+        try:
+            detect_json = extract_json(raw_detect)
+        except ValueError as exc:
+            logger.warning("Pass 1 JSON parse failed (%s); retrying via external vision fallback.", exc)
+            try:
+                raw_detect = llm_service.analyze_image(
+                    image_bytes,
+                    mime_type,
+                    detect_prompt + "\nIMPORTANT: Output ONLY strict valid JSON (max 6 items) with no trailing commas or commentary.",
+                    system_prompt="Return ONLY a valid JSON object matching the exact requested schema.",
+                    max_tokens=1600,
+                    trace_name="vision-detect-items-retry",
+                    prefer_fallback=True,
+                )
+                detect_json = extract_json(raw_detect)
+            except Exception as retry_exc:
+                if rf_items:
+                    logger.warning("Pass 1 fallback failed (%s); continuing with %d Roboflow polygons.", retry_exc, len(rf_items))
+                    detect_json = {"is_waste_related": True, "needs_retake": False, "detected": rf_items}
+                else:
+                    from app.services.llm_service import LLMCallError
+
+                    raise LLMCallError(
+                        "The AI vision model returned an unreadable response for this photo. Please tap Try again."
+                    ) from retry_exc
 
         is_waste = detect_json.get("is_waste_related", True)
         if (
@@ -992,8 +1016,35 @@ class WasteService:
             max_tokens=2800,
             trace_name="rag-classify-image",
         )
-        cls_json = extract_json(raw_cls)
-        raw_items = cls_json.get("items") or []
+        try:
+            cls_json = extract_json(raw_cls)
+        except ValueError as exc:
+            logger.warning("Pass 2 JSON parse failed (%s); retrying once concisely.", exc)
+            try:
+                raw_cls = llm_service.chat_text(
+                    [
+                        {
+                            "role": "system",
+                            "content": "You are EcoLens AI. Return ONLY valid compact JSON with no markdown fences.",
+                        },
+                        {
+                            "role": "user",
+                            "content": classify_prompt
+                            + "\nCRITICAL: Keep every string very short (1 sentence max) so the ENTIRE JSON closes cleanly.",
+                        },
+                    ],
+                    json_mode=True,
+                    max_tokens=3200,
+                    trace_name="rag-classify-image-retry",
+                )
+                cls_json = extract_json(raw_cls)
+            except ValueError as retry_exc:
+                from app.services.llm_service import LLMCallError
+
+                raise LLMCallError(
+                    "The AI response got cut off while classifying multiple items. Please tap Try again."
+                ) from retry_exc
+        raw_items = [it for it in (cls_json.get("items") or []) if isinstance(it, dict)]
         # Backfill polygon/bbox/point/material_group by matching stable `id` (falls back to list index if id missing!)
         for idx, it in enumerate(raw_items):
             eng_hint = ""

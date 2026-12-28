@@ -139,9 +139,9 @@ def signup(payload: SignupRequest) -> AuthResponse:
             status_code=409, detail="An account with this email already exists."
         ) from None
     try:
-        from app.metrics import set_total_users
+        from app.metrics import increment_total_users
 
-        set_total_users(db.count_users())
+        increment_total_users()
     except Exception:
         pass
     token = _create_jwt(user_id=user_id, email=email, name=payload.name.strip())
