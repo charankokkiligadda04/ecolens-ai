@@ -19,6 +19,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config import SUPPORTED_LANGUAGES, settings
 from app.db import db
+from app.metrics import get_active_users_count, record_active_user
 from app.routers import auth, chat, classify, engagement, guides, history, tools, voice
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
@@ -96,6 +97,20 @@ _prom_routing._get_route_name = _safe_get_route_name
 Instrumentator().instrument(app).expose(app)
 
 
+@app.middleware("http")
+async def track_active_users(request: Request, call_next):
+    path = request.url.path
+    if path not in ("/metrics", "/health", "/", "/docs", "/openapi.json") and request.method != "OPTIONS":
+        auth_header = request.headers.get("authorization") or ""
+        client_id = request.headers.get("x-client-id") or ""
+        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        ip = forwarded or (request.client.host if request.client else "unknown")
+        ua = request.headers.get("user-agent") or ""
+        raw_key = auth_header or client_id or f"{ip}|{ua[:64]}"
+        record_active_user(raw_key)
+    return await call_next(request)
+
+
 # --- Clean error mapping for upstream AI errors ---
 
 @app.exception_handler(LLMNotConfiguredError)
@@ -131,6 +146,7 @@ async def health() -> dict:
         "db_mode": db.mode,
         "rag_mode": rag_service.active_mode,
         "rag_chunks": rag_service.chunk_count,
+        "active_users_5m": get_active_users_count(),
         "langfuse_configured": settings.langfuse_configured,
         "models": {
             "text": settings.groq_model,
