@@ -146,6 +146,24 @@ async def handle_llm_error(_: Request, exc: LLMCallError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc), "code": "GROQ_UPSTREAM_ERROR"})
 
 
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error on %s %s: %s", request.method, request.url.path, exc)
+    headers = {}
+    origin = request.headers.get("origin") or ""
+    if origin and (origin in settings.cors_origins or _is_local_dev):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "The server hit a temporary error while processing that request. Please try again in a moment.",
+            "code": "INTERNAL_ERROR",
+        },
+        headers=headers,
+    )
+
+
 # --- Health Check (PPT Slide 84) ---
 
 @app.get("/health", tags=["System"])
