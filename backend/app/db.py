@@ -81,7 +81,18 @@ class Database:
         try:
             from pymongo import ASCENDING, DESCENDING, MongoClient
 
-            client = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=4000)
+            # Use certifi's CA bundle for TLS (Render/Atlas needs it on Python 3.12+)
+            try:
+                import certifi
+
+                tls_kwargs = {"tlsCAFile": certifi.where(), "tls": True}
+            except Exception:
+                tls_kwargs = {}
+            client = MongoClient(
+                settings.mongodb_uri,
+                serverSelectionTimeoutMS=4000,
+                **tls_kwargs,
+            )
             client.admin.command("ping")
             db = client[settings.mongodb_db_name]
             db["client_profiles"].create_index([("client_id", ASCENDING)], unique=True)
