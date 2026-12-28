@@ -19,7 +19,13 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config import SUPPORTED_LANGUAGES, settings
 from app.db import db
-from app.metrics import get_active_users_count, record_active_user
+from app.metrics import (
+    get_active_users_count,
+    get_total_users_cached,
+    get_unique_visitors_count,
+    record_active_user,
+    set_total_users,
+)
 from app.routers import auth, chat, classify, engagement, guides, history, tools, voice
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
@@ -35,6 +41,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(_: FastAPI):
     logger.info("Starting %s backend...", settings.app_name)
     rag_service.initialize()
+    try:
+        set_total_users(db.count_users())
+    except Exception as exc:
+        logger.warning("Could not seed total users metric: %s", exc)
     yield
     logger.info("Shutting down %s backend.", settings.app_name)
 
@@ -101,12 +111,13 @@ Instrumentator().instrument(app).expose(app)
 async def track_active_users(request: Request, call_next):
     path = request.url.path
     if path not in ("/metrics", "/health", "/", "/docs", "/openapi.json") and request.method != "OPTIONS":
+        client_id = (request.headers.get("x-client-id") or "").strip()
         auth_header = request.headers.get("authorization") or ""
-        client_id = request.headers.get("x-client-id") or ""
         forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
         ip = forwarded or (request.client.host if request.client else "unknown")
         ua = request.headers.get("user-agent") or ""
-        raw_key = auth_header or client_id or f"{ip}|{ua[:64]}"
+        # Prioritize per-browser X-Client-Id so 100 students on shared campus Wi-Fi count individually
+        raw_key = client_id or auth_header or f"{ip}|{ua[:64]}"
         record_active_user(raw_key)
     return await call_next(request)
 
@@ -146,7 +157,9 @@ async def health() -> dict:
         "db_mode": db.mode,
         "rag_mode": rag_service.active_mode,
         "rag_chunks": rag_service.chunk_count,
+        "total_users": get_total_users_cached(),
         "active_users_5m": get_active_users_count(),
+        "unique_visitors": get_unique_visitors_count(),
         "langfuse_configured": settings.langfuse_configured,
         "models": {
             "text": settings.groq_model,
@@ -156,6 +169,17 @@ async def health() -> dict:
             "segmentation": settings.roboflow_model_id if settings.roboflow_configured else None,
         },
         "supported_languages": SUPPORTED_LANGUAGES,
+    }
+
+
+@app.post("/api/visit", tags=["System"])
+async def record_visit() -> dict:
+    """Lightweight zero-cost beacon fired when a user opens the website (e.g., via QR code)."""
+    return {
+        "ok": True,
+        "total_users": get_total_users_cached(),
+        "active_users_5m": get_active_users_count(),
+        "unique_visitors": get_unique_visitors_count(),
     }
 
 

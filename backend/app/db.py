@@ -386,6 +386,12 @@ class Database:
                     return _serialize(u)
         return None
 
+    def count_users(self) -> int:
+        if self._mode == "mongodb" and self._db is not None:
+            return int(self._db["users"].count_documents({}))
+        with self._lock:
+            return len(self._mem["users"])
+
     # --- Household Plans, Posters & Quizzes ---
 
     def save_plan(self, record: dict[str, Any]) -> str:
