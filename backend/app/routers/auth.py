@@ -12,11 +12,11 @@ import json
 import secrets
 import time
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.config import normalize_language, settings
 from app.db import DuplicateUserError, db
-from app.schemas import AuthResponse, LoginRequest, SignupRequest, UserInfo
+from app.schemas import AuthResponse, ChangePasswordRequest, LoginRequest, SignupRequest, UserInfo
 from app.security import login_throttle
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -170,6 +170,21 @@ def login(payload: LoginRequest) -> AuthResponse:
     login_throttle.reset(email)
     token = _create_jwt(user_id=user["id"], email=user["email"], name=user["name"])
     return AuthResponse(token=token, user=_to_user_info(user))
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    user: dict = Depends(require_user),
+) -> dict:
+    if not _verify_password(payload.current_password, user.get("password_hash", "")):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=400, detail="New password must be different from the current password."
+        )
+    db.update_user_password(user["id"], _hash_password(payload.new_password))
+    return {"ok": True, "detail": "Password updated."}
 
 
 @router.get("/me", response_model=UserInfo)

@@ -413,6 +413,19 @@ class Database:
                     return _serialize(u)
         return None
 
+    def update_user_password(self, user_id: str, password_hash: str) -> bool:
+        if self._mode == "mongodb" and self._db is not None:
+            res = self._db["users"].update_one(
+                {"_id": self._to_mongo_id(user_id)}, {"$set": {"password_hash": password_hash}}
+            )
+            return res.modified_count > 0
+        with self._lock:
+            for u in self._mem["users"]:
+                if u.get("_id") == user_id:
+                    u["password_hash"] = password_hash
+                    return True
+        return False
+
     def count_users(self) -> int:
         if self._mode == "mongodb" and self._db is not None:
             return int(self._db["users"].count_documents({}))

@@ -44,14 +44,15 @@ export function Navbar({ activeTab, onChangeTab }) {
 
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-cyan-400/20 bg-slate-950/92 shadow-console backdrop-blur-2xl">
-        {/* Animated top light sweep */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden">
-          <div className="h-full w-1/4 animate-sweep bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+      <div className="relative mx-auto max-w-6xl rounded-2xl border border-cyan-400/20 bg-slate-950/[0.94] shadow-console backdrop-blur-2xl">
+        {/* Clipped decorative layer (kept separate so the account menu is never cut off) */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+          <div className="absolute inset-x-0 top-0 h-px">
+            <div className="h-full w-1/4 animate-sweep bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+          </div>
+          <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-cyan-500/20 blur-2xl" />
+          <div className="absolute -bottom-12 right-10 h-28 w-28 rounded-full bg-emerald-500/15 blur-2xl" />
         </div>
-        {/* Faint corner grid glow */}
-        <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-cyan-500/20 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-12 right-10 h-28 w-28 rounded-full bg-emerald-500/15 blur-2xl" />
 
         <div className="relative flex h-14 items-center justify-between gap-2 px-3 sm:h-16 sm:px-4">
           {/* Brand */}
