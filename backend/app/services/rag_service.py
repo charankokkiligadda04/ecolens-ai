@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Any
 import httpx
 
 from app.config import DATA_DIR, DOCS_DIR, settings
+from app.metrics import RAG_RETRIEVAL_DURATION, RAG_RETRIEVALS_TOTAL, RAG_TOP_SCORE
 
 logger = logging.getLogger(__name__)
 
@@ -220,7 +222,10 @@ class RAGService:
             self.initialize()
         if not self.chunks or not query.strip():
             return []
+        t0 = time.perf_counter()
         k = min(top_k or settings.rag_top_k, len(self.chunks))
+        mode_used = "tfidf"
+        results: list[dict[str, Any]] | None = None
 
         if self._active_mode == "local-faiss" and self._st_model is not None and self._faiss_index is not None:
             try:
@@ -228,11 +233,12 @@ class RAGService:
 
                 q_vec = self._st_model.encode([query], normalize_embeddings=True)
                 scores, ids = self._faiss_index.search(np.asarray(q_vec, dtype="float32"), k)
-                return self._format_results(list(zip(ids[0].tolist(), scores[0].tolist())))
+                results = self._format_results(list(zip(ids[0].tolist(), scores[0].tolist())))
+                mode_used = "local-faiss"
             except Exception as exc:
                 logger.warning("FAISS local search failed (%s), falling back to TF-IDF.", exc)
 
-        if self._active_mode == "hf-api-faiss" and self._faiss_index is not None:
+        if results is None and self._active_mode == "hf-api-faiss" and self._faiss_index is not None:
             try:
                 import numpy as np
 
@@ -241,11 +247,20 @@ class RAGService:
                 norm[norm == 0] = 1.0
                 q_vec = q_vec / norm
                 scores, ids = self._faiss_index.search(q_vec, k)
-                return self._format_results(list(zip(ids[0].tolist(), scores[0].tolist())))
+                results = self._format_results(list(zip(ids[0].tolist(), scores[0].tolist())))
+                mode_used = "hf-api-faiss"
             except Exception as exc:
                 logger.warning("HF API search failed (%s), falling back to TF-IDF.", exc)
 
-        return self._search_tfidf(query, k)
+        if results is None:
+            results = self._search_tfidf(query, k)
+            mode_used = "tfidf"
+
+        RAG_RETRIEVAL_DURATION.observe(time.perf_counter() - t0)
+        RAG_RETRIEVALS_TOTAL.labels(mode=mode_used).inc()
+        if results:
+            RAG_TOP_SCORE.set(float(results[0].get("score", 0.0)))
+        return results
 
     def _search_tfidf(self, query: str, k: int) -> list[dict[str, Any]]:
         q_toks = _tokenize(query)
