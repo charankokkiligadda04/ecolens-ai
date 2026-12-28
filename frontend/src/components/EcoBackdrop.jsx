@@ -56,11 +56,11 @@ export function EcoBackdrop() {
       ))}
 
       {/* Bottom-left telemetry badge */}
-      <div className="fixed bottom-4 left-5 hidden items-center gap-2 rounded-lg border border-cyan-900/10 bg-slate-950/85 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-cyan-200 shadow-console backdrop-blur-md md:flex">
-        <Radar className="h-3.5 w-3.5 text-cyan-400" />
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+      <div className="fixed bottom-4 left-5 hidden items-center gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-slate-500 shadow-sm backdrop-blur-md md:flex">
+        <Radar className="h-3.5 w-3.5 text-cyan-600" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
         ECO-SYSTEM ACTIVE
-        <Leaf className="h-3 w-3 text-emerald-400" />
+        <Leaf className="h-3 w-3 text-emerald-600" />
       </div>
     </div>
   );
