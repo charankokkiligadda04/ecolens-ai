@@ -6,6 +6,7 @@ import { EcoBackdrop } from "./components/EcoBackdrop";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider, useLanguage } from "./context/LanguageContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { InsightsPage } from "./pages/InsightsPage";
 import { LearnPage } from "./pages/LearnPage";
 import { ScanPage } from "./pages/ScanPage";
@@ -82,10 +83,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
