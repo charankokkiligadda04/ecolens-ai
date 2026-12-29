@@ -111,6 +111,189 @@
   }
 }
 
+/* ---------------------------------------------------------------
+   Dark theme. The pages use light utility classes, so we remap the
+   common surfaces, text and borders under html.dark. This makes the
+   whole page dark, not only the navbar.
+   --------------------------------------------------------------- */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #050b16;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 12% -8%, rgba(6, 182, 212, 0.16), transparent 60%),
+    radial-gradient(ellipse 55% 42% at 92% 6%, rgba(16, 185, 129, 0.12), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 82% 102%, rgba(99, 102, 241, 0.10), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: auto, auto, auto, 48px 48px, 48px 48px;
+}
+
+/* Light surfaces -> dark surfaces */
+.dark .bg-white { background-color: #0f172a; }
+.dark .bg-white\/60 { background-color: rgba(15, 23, 42, 0.6); }
+.dark .bg-white\/75 { background-color: rgba(15, 23, 42, 0.75); }
+.dark .bg-white\/80 { background-color: rgba(15, 23, 42, 0.8); }
+.dark .bg-white\/85 { background-color: rgba(15, 23, 42, 0.85); }
+.dark .bg-white\/90 { background-color: rgba(15, 23, 42, 0.9); }
+.dark .bg-white\/95 { background-color: rgba(15, 23, 42, 0.95); }
+.dark .bg-slate-50 { background-color: #0b1526; }
+.dark .bg-slate-100 { background-color: #172235; }
+
+/* Pastel panels -> dark tinted panels */
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/50,
+.dark .bg-emerald-50\/55,
+.dark .bg-emerald-50\/60,
+.dark .bg-emerald-50\/70,
+.dark .bg-emerald-50\/75,
+.dark .bg-emerald-50\/85,
+.dark .bg-emerald-50\/90 { background-color: rgba(16, 185, 129, 0.12); }
+.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.2); }
+.dark .bg-rose-50,
+.dark .bg-rose-50\/55,
+.dark .bg-rose-50\/80,
+.dark .bg-rose-50\/90 { background-color: rgba(244, 63, 94, 0.12); }
+.dark .bg-amber-50,
+.dark .bg-amber-50\/75,
+.dark .bg-amber-50\/80,
+.dark .bg-amber-50\/90 { background-color: rgba(245, 158, 11, 0.12); }
+.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.2); }
+.dark .bg-sky-50,
+.dark .bg-sky-50\/50 { background-color: rgba(14, 165, 233, 0.12); }
+.dark .bg-cyan-50,
+.dark .bg-cyan-50\/60 { background-color: rgba(6, 182, 212, 0.12); }
+.dark .bg-teal-50 { background-color: rgba(20, 184, 166, 0.12); }
+
+/* Text */
+.dark .text-slate-900,
+.dark .text-slate-800 { color: #f1f5f9; }
+.dark .text-slate-700 { color: #e2e8f0; }
+.dark .text-slate-600 { color: #cbd5e1; }
+.dark .text-slate-500 { color: #94a3b8; }
+.dark .text-slate-400 { color: #7f90a8; }
+.dark .placeholder\:text-slate-400::placeholder { color: #7f90a8; }
+.dark .text-emerald-950,
+.dark .text-emerald-900 { color: #d1fae5; }
+.dark .text-emerald-800 { color: #a7f3d0; }
+.dark .text-emerald-700 { color: #6ee7b7; }
+.dark .text-emerald-600 { color: #34d399; }
+.dark .text-amber-950,
+.dark .text-amber-900 { color: #fef3c7; }
+.dark .text-amber-800 { color: #fde68a; }
+.dark .text-amber-600 { color: #fbbf24; }
+.dark .text-rose-950,
+.dark .text-rose-900 { color: #ffe4e6; }
+.dark .text-rose-800 { color: #fecdd3; }
+.dark .text-rose-700 { color: #fda4af; }
+.dark .text-rose-600 { color: #fb7185; }
+.dark .text-sky-800 { color: #bae6fd; }
+.dark .text-teal-800 { color: #99f6e4; }
+.dark .text-teal-600 { color: #2dd4bf; }
+.dark .text-cyan-900 { color: #cffafe; }
+.dark .text-cyan-800 { color: #a5f3fc; }
+.dark .text-cyan-700 { color: #67e8f9; }
+.dark .text-cyan-600 { color: #22d3ee; }
+
+/* Borders and rings */
+.dark .border-slate-200,
+.dark .border-slate-200\/70,
+.dark .border-slate-200\/80,
+.dark .border-slate-200\/90 { border-color: rgba(148, 163, 184, 0.2); }
+.dark .border-slate-100,
+.dark .border-slate-100\/80 { border-color: rgba(148, 163, 184, 0.12); }
+.dark .border-slate-300 { border-color: rgba(148, 163, 184, 0.32); }
+.dark .border-emerald-950 { border-color: rgba(16, 185, 129, 0.4); }
+.dark .border-emerald-50,
+.dark .border-emerald-100 { border-color: rgba(16, 185, 129, 0.18); }
+.dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.3); }
+.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.45); }
+.dark .border-rose-50 { border-color: rgba(244, 63, 94, 0.2); }
+.dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.32); }
+.dark .border-rose-300 { border-color: rgba(244, 63, 94, 0.45); }
+.dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.32); }
+.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.45); }
+.dark .border-sky-200 { border-color: rgba(56, 189, 248, 0.3); }
+.dark .border-teal-200 { border-color: rgba(20, 184, 166, 0.3); }
+.dark .border-cyan-50 { border-color: rgba(6, 182, 212, 0.2); }
+.dark .ring-slate-100,
+.dark .ring-slate-200 { --tw-ring-color: rgba(148, 163, 184, 0.22); }
+
+/* Gradient stops used by the light cards */
+.dark .from-white {
+  --tw-gradient-from: #0f172a var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(15 23 42 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.dark .via-white {
+  --tw-gradient-to: rgb(15 23 42 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #0f172a var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+.dark .to-white { --tw-gradient-to: #0f172a var(--tw-gradient-to-position); }
+.dark .from-slate-50,
+.dark .from-slate-100 { --tw-gradient-from: #0b1526 var(--tw-gradient-from-position); --tw-gradient-to: rgb(11 21 38 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .to-slate-50 { --tw-gradient-to: #0b1526 var(--tw-gradient-to-position); }
+.dark .from-emerald-50,
+.dark .from-emerald-50\/50,
+.dark .from-emerald-50\/70 { --tw-gradient-from: rgba(16, 185, 129, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(16 185 129 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .to-emerald-50 { --tw-gradient-to: rgba(16, 185, 129, 0.16) var(--tw-gradient-to-position); }
+.dark .from-cyan-50 { --tw-gradient-from: rgba(6, 182, 212, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(6 182 212 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .from-teal-50 { --tw-gradient-from: rgba(20, 184, 166, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(20 184 166 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .from-sky-50 { --tw-gradient-from: rgba(14, 165, 233, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(14 165 233 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .from-rose-50 { --tw-gradient-from: rgba(244, 63, 94, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(244 63 94 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .from-amber-50 { --tw-gradient-from: rgba(245, 158, 11, 0.16) var(--tw-gradient-from-position); --tw-gradient-to: rgb(245 158 11 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.dark .via-teal-50,
+.dark .via-teal-50\/40 { --tw-gradient-to: rgb(20 184 166 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), rgba(20, 184, 166, 0.14) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.dark .via-cyan-50 { --tw-gradient-to: rgb(6 182 212 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), rgba(6, 182, 212, 0.14) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+.dark .to-teal-50,
+.dark .to-teal-50\/30 { --tw-gradient-to: rgba(20, 184, 166, 0.14) var(--tw-gradient-to-position); }
+.dark .to-amber-50,
+.dark .to-amber-50\/40 { --tw-gradient-to: rgba(245, 158, 11, 0.14) var(--tw-gradient-to-position); }
+
+/* Component classes */
+.dark .eco-card {
+  background-color: rgba(15, 23, 42, 0.82);
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow: 0 14px 38px -18px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+}
+.dark .eco-card-hover:hover {
+  border-color: rgba(34, 211, 238, 0.5);
+  box-shadow: 0 24px 48px -18px rgba(6, 182, 212, 0.25);
+}
+.dark .eco-gradient-text {
+  --tw-gradient-from: #f8fafc var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(248 250 252 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #5eead4 var(--tw-gradient-via-position), #67e8f9 var(--tw-gradient-to-position);
+  background-image: linear-gradient(to bottom right, var(--tw-gradient-stops));
+}
+.dark .eco-btn-ghost {
+  background-color: rgba(30, 41, 59, 0.8);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+}
+.dark .eco-btn-ghost:hover {
+  background-color: rgba(6, 182, 212, 0.15);
+  border-color: #22d3ee;
+  color: #a5f3fc;
+}
+.dark .eco-input {
+  background-color: rgba(15, 23, 42, 0.85);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+.dark .eco-input::placeholder { color: #7f90a8; }
+.dark .eco-input:focus {
+  background-color: rgba(15, 23, 42, 0.95);
+  border-color: #06b6d4;
+}
+.dark .tech-chip {
+  background-color: rgba(6, 182, 212, 0.12);
+  border-color: rgba(34, 211, 238, 0.35);
+  color: #a5f3fc;
+}
+
 /* Subtle custom scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
