@@ -96,6 +96,9 @@ def localized_bin_label(category: str, lang: str | None) -> str:
     )
 
 
+DEFAULT_JWT_SECRET = "ecolens-dev-secret-change-in-production"
+
+
 def _split_origins(raw: str) -> list[str]:
     origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
     if not origins:
@@ -148,13 +151,40 @@ class Settings:
     langfuse_secret_key: str = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
     langfuse_host: str = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com").strip()
 
+    # Production / runtime
+    app_env: str = os.getenv("APP_ENV", "development").strip().lower()
+    log_level: str = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+    log_format: str = os.getenv("LOG_FORMAT", "text").strip().lower()
+
+    # Distributed rate limiting (optional Redis; falls back to in-memory)
+    redis_url: str = os.getenv("REDIS_URL", "").strip()
+
+    # Password recovery (optional SMTP; dev token only when explicitly enabled)
+    smtp_host: str = os.getenv("SMTP_HOST", "").strip()
+    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_username: str = os.getenv("SMTP_USERNAME", "").strip()
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "").strip()
+    smtp_from: str = os.getenv("SMTP_FROM", "").strip()
+    password_reset_ttl_minutes: int = int(os.getenv("PASSWORD_RESET_TTL_MINUTES", "30"))
+    allow_dev_reset_token: bool = os.getenv("ALLOW_DEV_RESET_TOKEN", "false").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+    # Local YOLO model (optional; local training/inference requires `ultralytics`)
+    yolo_model_path: str = os.getenv("YOLO_MODEL_PATH", "").strip()
+    yolo_confidence: float = float(os.getenv("YOLO_CONFIDENCE", "0.25"))
+    # Vision confidence calibration temperature (1.0 = no change; fit on validation data)
+    confidence_temperature: float = float(os.getenv("CONFIDENCE_TEMPERATURE", "1.0"))
+
     # CORS & limits
     cors_origins: list[str] = field(
         default_factory=lambda: _split_origins(
             os.getenv("FRONTEND_URL", "http://localhost:5173,http://127.0.0.1:5173")
         )
     )
-    jwt_secret: str = os.getenv("JWT_SECRET", "ecolens-dev-secret-change-in-production")
+    jwt_secret: str = os.getenv("JWT_SECRET", DEFAULT_JWT_SECRET)
     max_image_mb: int = int(os.getenv("MAX_IMAGE_MB", "8"))
     max_audio_mb: int = int(os.getenv("MAX_AUDIO_MB", "10"))
     max_chat_history: int = 8
@@ -186,6 +216,30 @@ class Settings:
     @property
     def openrouter_configured(self) -> bool:
         return bool(self.openrouter_api_key)
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env in ("production", "prod")
+
+    def validate(self) -> list[str]:
+        """Return a list of environment configuration problems/warnings."""
+        problems: list[str] = []
+        if self.is_production:
+            if self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32:
+                problems.append("JWT_SECRET must be a long random value in production.")
+            if not self.mongo_configured:
+                problems.append("MONGODB_URI is not set; data will not persist in production.")
+            if any("localhost" in o or "127.0.0.1" in o for o in self.cors_origins):
+                problems.append("FRONTEND_URL contains localhost origins in production.")
+            if self.allow_dev_reset_token:
+                problems.append("ALLOW_DEV_RESET_TOKEN must be false in production.")
+        if self.confidence_temperature <= 0:
+            problems.append("CONFIDENCE_TEMPERATURE must be greater than 0; using 1.0.")
+        return problems
 
 
 settings = Settings()

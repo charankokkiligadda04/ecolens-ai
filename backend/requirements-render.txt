@@ -21,6 +21,9 @@ prometheus-client>=0.20.0,<1.0.0
 # Voice TTS fallback
 gTTS>=2.5.3,<3.0.0
 
+# Image quality validation (lightweight)
+pillow>=10.0.0,<13.0.0
+
 # HTTP
 httpx>=0.27.0,<1.0.0
 

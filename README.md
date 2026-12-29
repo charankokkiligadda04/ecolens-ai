@@ -47,10 +47,17 @@ AI-powered waste segregation and recycling assistant combining **Computer Vision
 
 ```text
 ecolens-ai/
-├── docs/          # Curated RAG knowledge base (Markdown, 50 chunks)
-├── backend/       # FastAPI backend (Render root directory)
-├── frontend/      # React + Vite + Tailwind frontend (Vercel root directory)
-└── monitoring/    # Prometheus & Grafana dashboard config
+├── docs/              # Curated RAG knowledge base (Markdown + provenance frontmatter)
+├── documentation/     # Architecture, API, environment, research, dataset, training, evaluation, deployment docs
+├── backend/           # FastAPI backend (Render root directory)
+│   ├── app/           # Routers, services, security, config, logging
+│   ├── ml/            # Dataset splits, YOLO training/eval, detection metrics, benchmark
+│   ├── eval/          # Verified 308-pair RAG benchmark + evaluation script
+│   ├── scripts/       # Load test, environment validation
+│   └── tests/         # pytest suite
+├── frontend/          # React + Vite + Tailwind frontend (Vercel root directory)
+├── reports/           # Measured evaluation and load-test reports
+└── .github/workflows/ # CI: backend tests, frontend tests + build
 ```
 
 
@@ -132,4 +139,30 @@ EcoLens AI Backend (/metrics) ──▶ Prometheus (scrapes every 15s) ──▶
 - **Backend (`backend/.env` / Render):** `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_WHISPER_MODEL`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `EMBEDDING_MODE` (`tfidf` on Render free tier), `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, `MONGODB_URI`, `MONGODB_DB_NAME`, `FRONTEND_URL`, `JWT_SECRET`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
 - **Frontend (Vercel):** `VITE_API_URL=https://ecolens-ai-vq66.onrender.com`.
 
-> 
+## Research and Production Upgrades
+
+This branch adds a research-grade evaluation and hardening layer while keeping the existing app and API compatible.
+
+- **Computer vision:** optional local YOLO detection/segmentation fused with Roboflow, IoU duplicate suppression, polygon alignment, image quality validation (blur, low light, resolution, corrupt files), confidence calibration, uncertainty and unknown-item flags.
+- **Research framework (`backend/ml/`):** annotation quality checks, leakage-free splitting with near-duplicate grouping, YOLO training/eval CLIs, precision/recall/F1, mAP@50, mAP@50-95, per-class metrics, confusion matrix, latency, model size, and baseline-vs-candidate benchmarking.
+- **RAG (`backend/app/services/rag_service.py`):** provenance metadata, section+paragraph chunking with overlap, BM25 + TF-IDF/dense hybrid retrieval, Reciprocal Rank Fusion, reranking with MMR-lite diversity, multilingual query expansion, source URLs in replies.
+- **RAG benchmark (`backend/eval/`):** 308 verified extractive QA pairs; measured Precision@K, Recall@K, MRR, Hit@1, answer faithfulness, and latency. See [documentation/EVALUATION.md](documentation/EVALUATION.md).
+- **Backend security:** JWT token_version revocation, hashed single-use password reset tokens, password policy, constant-work login, Redis-or-memory rate limiting, upload signature checks, security headers, request IDs, structured logs, validation error shape, retries, circuit breakers, MongoDB reconnect + indexes.
+- **Frontend:** error boundary, confidence level and low-confidence review prompt, image quality notices, accessible navigation state, password-change token refresh.
+- **CI:** GitHub Actions runs backend tests, env validation, RAG benchmark check, frontend tests, and build.
+
+### Documentation
+
+- [Architecture](documentation/ARCHITECTURE.md)
+- [API reference](documentation/API.md)
+- [Environment variables](documentation/ENVIRONMENT.md)
+- [Dataset preparation](documentation/DATASET.md)
+- [Model training and evaluation](documentation/MODEL_TRAINING.md)
+- [Research methodology](documentation/RESEARCH.md)
+- [Evaluation reports](documentation/EVALUATION.md)
+- [Deployment, monitoring and backup](documentation/DEPLOYMENT.md)
+
+### Reports
+
+- [RAG evaluation report](reports/rag_eval_report.md)
+- [Local load test report](reports/load_test_report.md)

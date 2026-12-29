@@ -1,3 +1,13 @@
+---
+title: Glass Waste & Recycling Guide
+source_id: materials_glass
+organization: EcoLens AI (curated from standard glass recycling guidance and sharp-waste safety practice)
+url: https://www.epa.gov/recycle
+verified: true
+updated: 2026-01-15
+country: India
+tags: glass, bottles, jars, broken glass, ceramic, safety, recyclable
+---
 # Glass Waste & Recycling Guide
 
 ## Why Glass Matters

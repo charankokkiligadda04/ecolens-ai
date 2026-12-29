@@ -1,3 +1,13 @@
+---
+title: E-Waste & Hazardous Waste Safe Disposal Guide
+source_id: ewaste_hazardous
+organization: EcoLens AI (curated from CPCB E-Waste Management Rules 2022 and WHO hazardous waste guidance)
+url: https://cpcb.nic.in/
+verified: true
+updated: 2026-01-15
+country: India
+tags: e-waste, hazardous, battery, bulb, medicine, safety, india
+---
 # E-Waste & Hazardous Waste Safe Disposal Guide
 
 ## Why E-Waste Needs Special Handling

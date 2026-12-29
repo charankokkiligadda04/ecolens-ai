@@ -10,15 +10,19 @@ Follows Gen AI Project Guidance PPT:
 from __future__ import annotations
 
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from app.config import SUPPORTED_LANGUAGES, settings
+from app.config import DEFAULT_JWT_SECRET, SUPPORTED_LANGUAGES, settings
 from app.db import db
+from app.logging_config import configure_logging
 from app.metrics import (
     get_active_users_count,
     get_total_users_cached,
@@ -31,21 +35,21 @@ from app.security import SECURITY_HEADERS, ai_rate_limiter
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-)
+configure_logging(level=settings.log_level, fmt=settings.log_format)
 logger = logging.getLogger(__name__)
+request_logger = logging.getLogger("ecolens.access")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    logger.info("Starting %s backend...", settings.app_name)
-    if settings.jwt_secret == "ecolens-dev-secret-change-in-production":
+    logger.info("Starting %s backend (env=%s)...", settings.app_name, settings.app_env)
+    if settings.jwt_secret == DEFAULT_JWT_SECRET:
         logger.warning(
             "JWT_SECRET is using the built-in development value. "
             "Set a long random JWT_SECRET in backend/.env before going live."
         )
+    for problem in settings.validate():
+        logger.warning("Config check: %s", problem)
     try:
         import anyio
 
@@ -121,6 +125,40 @@ Instrumentator().instrument(app).expose(app)
 
 
 @app.middleware("http")
+async def request_context(request: Request, call_next):
+    """Attach a request id, emit one structured access log, and catch unknown errors."""
+    request_id = (request.headers.get("x-request-id") or uuid.uuid4().hex[:16]).strip()[:64]
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        request_logger.exception(
+            "request_failed",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+            },
+        )
+        raise
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    if request.url.path not in ("/metrics",):
+        request_logger.info(
+            "request",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+            },
+        )
+    return response
+
+
+@app.middleware("http")
 async def security_guard(request: Request, call_next):
     """Add security headers and limit AI endpoint calls per signed-in account."""
     path = request.url.path
@@ -173,6 +211,26 @@ async def track_active_users(request: Request, call_next):
 
 # --- Clean error mapping for upstream AI errors ---
 
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = []
+    for err in exc.errors()[:10]:
+        errors.append(
+            {
+                "field": ".".join(str(p) for p in err.get("loc", [])[1:]),
+                "message": err.get("msg", "Invalid value"),
+            }
+        )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": "Some fields are missing or invalid. Please check the form and try again.",
+            "code": "VALIDATION_ERROR",
+            "errors": errors,
+        },
+    )
+
+
 @app.exception_handler(LLMNotConfiguredError)
 async def handle_llm_not_configured(_: Request, exc: LLMNotConfiguredError) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": str(exc), "code": "GROQ_KEY_MISSING"})
@@ -221,6 +279,9 @@ async def health() -> dict:
         "openrouter_configured": settings.openrouter_configured,
         "roboflow_configured": settings.roboflow_configured,
         "roboflow_status": waste_service.last_roboflow_status,
+        "yolo_configured": bool(settings.yolo_model_path),
+        "yolo_status": __import__("app.services.vision_engine", fromlist=["yolo_provider"]).yolo_provider.last_status,
+        "rate_limiter_backend": ai_rate_limiter.backend,
         "db_mode": db.mode,
         "rag_mode": rag_service.active_mode,
         "rag_chunks": rag_service.chunk_count,
@@ -237,6 +298,29 @@ async def health() -> dict:
         },
         "supported_languages": SUPPORTED_LANGUAGES,
     }
+
+
+@app.get("/health/live", tags=["System"])
+async def health_live() -> dict:
+    """Liveness probe: the process is up and serving requests."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready", tags=["System"])
+async def health_ready() -> JSONResponse:
+    """Readiness probe: RAG is loaded and the datastore answers."""
+    rag_ok = rag_service.chunk_count > 0
+    db_ok = True
+    try:
+        if db.mode == "mongodb":
+            db.count_users()
+    except Exception:
+        db_ok = False
+    ready = rag_ok and db_ok
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"status": "ready" if ready else "not_ready", "rag": rag_ok, "db": db_ok},
+    )
 
 
 @app.post("/api/visit", tags=["System"])

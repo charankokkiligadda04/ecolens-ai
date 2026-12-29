@@ -1,3 +1,13 @@
+---
+title: Waste Segregation Categories & Contamination Rules
+source_id: categories
+organization: EcoLens AI (curated from MoHUA Solid Waste Management Rules 2016 and CPCB guidance)
+url: https://cpcb.nic.in/
+verified: true
+updated: 2026-01-15
+country: India
+tags: segregation, categories, bins, contamination, india
+---
 # Waste Segregation Categories & Contamination Rules
 
 ## The 5 Standard Waste Categories

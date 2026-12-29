@@ -13,7 +13,7 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
-import { api } from "../api/client";
+import { api, setAuthSession } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
@@ -110,7 +110,9 @@ export function AccountMenu({ onNavigate }) {
     }
     setSaving(true);
     try {
-      await api.changePassword({ current_password: currentPw, new_password: newPw });
+      const res = await api.changePassword({ current_password: currentPw, new_password: newPw });
+      // The backend revokes older tokens on password change and returns a fresh one.
+      if (res?.token && user) setAuthSession(res.token, user);
       setCurrentPw("");
       setNewPw("");
       setDone(true);

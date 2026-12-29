@@ -1,3 +1,13 @@
+---
+title: DIY Reuse & Upcycling Ideas
+source_id: reuse_ideas
+organization: EcoLens AI (curated practical reuse guidance)
+url: https://www.epa.gov/recycle/reducing-waste-what-you-can-do
+verified: true
+updated: 2026-01-15
+country: India
+tags: reuse, upcycling, DIY, reduction
+---
 # Creative Reuse & DIY Upcycling Ideas for Household Waste
 
 ## Guiding Principle: Refuse -> Reduce -> Reuse -> Recycle

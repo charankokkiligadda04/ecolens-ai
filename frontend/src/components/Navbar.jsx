@@ -65,6 +65,8 @@ export function Navbar({ activeTab, onChangeTab }) {
         <div className="relative flex h-14 items-center justify-between gap-2 px-3 sm:h-16 sm:px-4">
           {/* Brand */}
           <button
+            type="button"
+            aria-label="EcoLens AI home"
             onClick={() => onChangeTab("scan")}
             className="group flex shrink-0 items-center gap-2.5 text-left"
           >
@@ -114,6 +116,8 @@ export function Navbar({ activeTab, onChangeTab }) {
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => onChangeTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-all duration-300 ease-out ${
                     active
@@ -195,6 +199,8 @@ export function Navbar({ activeTab, onChangeTab }) {
             return (
               <button
                 key={tab.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => onChangeTab(tab.id)}
                 className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] font-bold transition ${
                   active

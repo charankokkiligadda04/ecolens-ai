@@ -64,6 +64,7 @@ class Database:
         "quiz_attempts",
         "quiz_cache",
         "posters",
+        "password_resets",
     )
 
     def __init__(self) -> None:
@@ -91,6 +92,11 @@ class Database:
             client = MongoClient(
                 settings.mongodb_uri,
                 serverSelectionTimeoutMS=4000,
+                connectTimeoutMS=4000,
+                retryWrites=True,
+                retryReads=True,
+                maxPoolSize=50,
+                socketKeepAlive=True,
                 **tls_kwargs,
             )
             client.admin.command("ping")
@@ -99,7 +105,13 @@ class Database:
             db["users"].create_index([("email", ASCENDING)], unique=True)
             for col in ("classifications", "household_plans", "quiz_attempts", "posters"):
                 db[col].create_index([("client_id", ASCENDING), ("created_at", DESCENDING)])
+            db["classifications"].create_index(
+                [("client_id", ASCENDING), ("primary_category", ASCENDING), ("created_at", DESCENDING)]
+            )
             db["chat_sessions"].create_index([("client_id", ASCENDING), ("updated_at", DESCENDING)])
+            db["password_resets"].create_index([("token_hash", ASCENDING)], unique=True)
+            db["password_resets"].create_index([("expires_at", ASCENDING)], expireAfterSeconds=0)
+            db["quiz_cache"].create_index([("created_at", ASCENDING)], expireAfterSeconds=60 * 60 * 24 * 7)
             self._client = client
             self._db = db
             self._mode = "mongodb"
@@ -109,6 +121,31 @@ class Database:
             self._client = None
             self._db = None
             self._mode = "memory"
+
+    def reconnect(self) -> bool:
+        """Try to re-establish a lost MongoDB Atlas connection."""
+        if not settings.mongo_configured:
+            return False
+        try:
+            if self._client is not None:
+                self._client.close()
+        except Exception:
+            pass
+        self._client = None
+        self._db = None
+        self._mode = "memory"
+        self._connect()
+        return self._mode == "mongodb"
+
+    def _mongo_retry(self, op: Any) -> Any:
+        """Run a MongoDB operation with one reconnect attempt on connection errors."""
+        try:
+            return op()
+        except Exception:
+            if self._mode == "mongodb":
+                if self.reconnect():
+                    return op()
+            raise
 
     @property
     def mode(self) -> str:
@@ -151,7 +188,7 @@ class Database:
         doc = dict(doc)
         doc.setdefault("created_at", utcnow())
         if self._mode == "mongodb" and self._db is not None:
-            result = self._db[collection].insert_one(doc)
+            result = self._mongo_retry(lambda: self._db[collection].insert_one(doc))
             return str(result.inserted_id)
         doc_id = uuid.uuid4().hex
         doc["_id"] = doc_id
@@ -408,7 +445,9 @@ class Database:
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         normalized = email.strip().lower()
         if self._mode == "mongodb" and self._db is not None:
-            return _serialize(self._db["users"].find_one({"email": normalized}))
+            return _serialize(
+                self._mongo_retry(lambda: self._db["users"].find_one({"email": normalized}))
+            )
         with self._lock:
             for u in self._mem["users"]:
                 if u.get("email") == normalized:
@@ -417,7 +456,11 @@ class Database:
 
     def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         if self._mode == "mongodb" and self._db is not None:
-            return _serialize(self._db["users"].find_one({"_id": self._to_mongo_id(user_id)}))
+            return _serialize(
+                self._mongo_retry(
+                    lambda: self._db["users"].find_one({"_id": self._to_mongo_id(user_id)})
+                )
+            )
         with self._lock:
             for u in self._mem["users"]:
                 if u.get("_id") == user_id:
@@ -425,17 +468,79 @@ class Database:
         return None
 
     def update_user_password(self, user_id: str, password_hash: str) -> bool:
+        """Set a new password hash and revoke existing tokens (token_version += 1)."""
         if self._mode == "mongodb" and self._db is not None:
             res = self._db["users"].update_one(
-                {"_id": self._to_mongo_id(user_id)}, {"$set": {"password_hash": password_hash}}
+                {"_id": self._to_mongo_id(user_id)},
+                {"$set": {"password_hash": password_hash}, "$inc": {"token_version": 1}},
             )
             return res.modified_count > 0
         with self._lock:
             for u in self._mem["users"]:
                 if u.get("_id") == user_id:
                     u["password_hash"] = password_hash
+                    u["token_version"] = int(u.get("token_version", 0)) + 1
                     return True
         return False
+
+    def bump_token_version(self, user_id: str) -> int:
+        """Invalidate every JWT issued for this account."""
+        if self._mode == "mongodb" and self._db is not None:
+            self._db["users"].update_one(
+                {"_id": self._to_mongo_id(user_id)}, {"$inc": {"token_version": 1}}
+            )
+            doc = self._db["users"].find_one(
+                {"_id": self._to_mongo_id(user_id)}, {"token_version": 1}
+            )
+            return int((doc or {}).get("token_version", 0))
+        with self._lock:
+            for u in self._mem["users"]:
+                if u.get("_id") == user_id:
+                    u["token_version"] = int(u.get("token_version", 0)) + 1
+                    return u["token_version"]
+        return 0
+
+    # --- Password recovery tokens (stored hashed, single-use, TTL index) ---
+
+    def create_password_reset(self, user_id: str, email: str, token_hash: str, expires_at: datetime) -> str:
+        return self._insert(
+            "password_resets",
+            {
+                "user_id": user_id,
+                "email": email,
+                "token_hash": token_hash,
+                "expires_at": expires_at,
+                "used": False,
+            },
+        )
+
+    def consume_password_reset(self, token_hash: str) -> dict[str, Any] | None:
+        """Return and delete a valid, unexpired reset token (single use)."""
+        now = utcnow()
+        if self._mode == "mongodb" and self._db is not None:
+            doc = self._db["password_resets"].find_one_and_delete(
+                {"token_hash": token_hash, "used": False, "expires_at": {"$gt": now}}
+            )
+            return _serialize(doc)
+        with self._lock:
+            for idx, row in enumerate(self._mem["password_resets"]):
+                if (
+                    row.get("token_hash") == token_hash
+                    and not row.get("used")
+                    and _as_dt(row.get("expires_at")) > now
+                ):
+                    self._mem["password_resets"].pop(idx)
+                    return _serialize(row)
+        return None
+
+    def delete_password_resets_for_user(self, user_id: str) -> None:
+        if self._mode == "mongodb" and self._db is not None:
+            self._db["password_resets"].delete_many({"user_id": user_id})
+            return
+        with self._lock:
+            self._mem["password_resets"] = [
+                r for r in self._mem["password_resets"] if r.get("user_id") != user_id
+            ]
 
     def count_users(self) -> int:
         if self._mode == "mongodb" and self._db is not None:

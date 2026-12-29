@@ -3,6 +3,7 @@ import { api } from "./api/client";
 import { AuthModal } from "./components/AuthModal";
 import { ChatDrawer } from "./components/ChatDrawer";
 import { EcoBackdrop } from "./components/EcoBackdrop";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
 import { LanguageProvider, useLanguage } from "./context/LanguageContext";
@@ -54,6 +55,7 @@ function AppShell() {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-16 md:pt-8">
         <div key={`${activeTab}-${navSeq}`} className="page-transition">
+          <ErrorBoundary>
           {activeTab === "scan" && (
             <ScanPage
               lastResult={lastResult}
@@ -65,6 +67,7 @@ function AppShell() {
           {activeTab === "tools" && <ToolsPage initialSub={toolsSub} />}
           {activeTab === "insights" && <InsightsPage onAskChat={openChatWithItem} />}
           {activeTab === "learn" && <LearnPage initialSub={learnSub} />}
+          </ErrorBoundary>
         </div>
       </main>
 

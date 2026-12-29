@@ -1,3 +1,13 @@
+---
+title: Organic & Wet Waste Guide
+source_id: materials_organic
+organization: EcoLens AI (curated from MoHUA SWM Rules 2016 and composting practice)
+url: https://swachhbharatmission.ddws.gov.in/
+verified: true
+updated: 2026-01-15
+country: India
+tags: organic, wet waste, kitchen scraps, garden, methane, biodegradable
+---
 # Organic / Biodegradable Waste Guide
 
 ## Common Household Organic Waste (Green Bin)

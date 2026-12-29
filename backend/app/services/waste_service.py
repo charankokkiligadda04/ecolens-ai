@@ -22,8 +22,16 @@ from app.config import (
 )
 from app.db import db, utcnow
 from app.schemas import ClassificationResponse, ClassifiedItem, RAGSource, WasteCategory
+from app.services.image_quality import analyze_image_quality, quality_warnings
 from app.services.llm_service import extract_json, llm_service
 from app.services.rag_service import rag_service
+from app.services.vision_engine import (
+    calibrate_confidence,
+    fuse_segmentations,
+    snap_polygon_to_bbox,
+    uncertainty_fields,
+    yolo_provider,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +50,12 @@ def _to_rag_sources(chunks: list[dict[str, Any]]) -> list[RAGSource]:
             section=c["section"],
             score=float(c["score"]),
             excerpt=c["excerpt"],
+            chunk_id=c.get("chunk_id"),
+            title=c.get("title"),
+            source_url=c.get("url"),
+            organization=c.get("organization"),
+            verified=bool(c.get("verified")),
+            updated=c.get("updated"),
         )
         for c in chunks
     ]
@@ -322,6 +336,9 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         conf = max(0.0, min(1.0, float(conf_raw)))
     except (TypeError, ValueError):
         conf = 0.75
+    # Temperature-scaled calibration (identity unless CONFIDENCE_TEMPERATURE is set)
+    conf = calibrate_confidence(conf)
+    uncertainty = uncertainty_fields(conf)
 
     # Optional normalized bounding box [x1, y1, x2, y2] in 0..100 percentages
     bbox: list[float] | None = None
@@ -361,6 +378,9 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
                     continue
         if len(cleaned) >= 3:
             polygon = cleaned
+    # Align the mask polygon with its bounding box and drop degenerate masks
+    if polygon is not None:
+        polygon = snap_polygon_to_bbox(polygon, bbox)
 
     valid_groups = {"plastic", "metal", "paper", "glass", "organic", "electronic", "hazardous", "other"}
     raw_grp = str(raw.get("material_group") or "").strip().lower()
@@ -404,6 +424,10 @@ def _build_classified_item(raw: dict[str, Any], lang: str = "en") -> ClassifiedI
         polygon=polygon,
         material_group=mat_group,
         visual_type=visual_type,
+        confidence_level=uncertainty["confidence_level"],
+        uncertainty=uncertainty["uncertainty"],
+        is_uncertain=uncertainty["is_uncertain"],
+        is_unknown=uncertainty["is_unknown"],
     )
 
 
@@ -713,6 +737,8 @@ class WasteService:
             model_used=cached["model_used"],
             needs_retake=cached["needs_retake"],
             retake_message=cached["retake_message"],
+            image_quality=cached.get("image_quality"),
+            quality_warnings=cached.get("quality_warnings") or [],
         )
 
     def _compute_image_inner(
@@ -723,8 +749,18 @@ class WasteService:
         lang: str,
         lang_label: str,
     ) -> dict[str, Any]:
-        # Optional Pass 0: Free Roboflow Serverless Instance Segmentation (exact real pixel polygons!)
+        # Pass 0a: Image quality validation (blur, low light, resolution, corrupt file)
+        img_quality = analyze_image_quality(image_bytes)
+        img_warnings = quality_warnings(img_quality)
+
+        # Pass 0b: Optional local YOLO model (detection or instance segmentation)
+        yolo_items, yolo_status = yolo_provider.detect(image_bytes)
+
+        # Optional Pass 0c: Free Roboflow Serverless Instance Segmentation (exact real pixel polygons!)
         rf_items = self._detect_with_roboflow(image_bytes)
+        if yolo_items:
+            # Hybrid fusion: merge YOLO + Roboflow with duplicate suppression
+            rf_items = fuse_segmentations(yolo_items, rf_items, iou_threshold=0.45)
 
         # Pass 1: Live multimodal pixel analysis (works on ANY unseen real-world image + non-waste check!)
         detect_prompt = (
@@ -859,10 +895,14 @@ class WasteService:
                     items=[],
                     rag_sources=[],
                     ai_model=settings.groq_vision_model,
+                    image_quality=img_quality,
+                    quality_warnings=img_warnings,
                     created_at=utcnow(),
                 ),
                 "items": [],
                 "needs_retake": True,
+                "image_quality": img_quality,
+                "quality_warnings": img_warnings,
             }
 
         vlm_items = _normalize_coords_to_pct(detect_json.get("detected", [])[:10])
@@ -987,7 +1027,7 @@ class WasteService:
             f"{d.get('item_name', '')} {d.get('material', '')} {d.get('condition', '')}"
             for d in detected_list
         )
-        rag_chunks = rag_service.search(rag_query)
+        rag_chunks = rag_service.search(rag_query, language=lang)
 
         # Pass 2: RAG-grounded 5-category classification & multilingual disposal guidance
         # Strip heavy `polygon` arrays and attach stable integer `id`s so reordering NEVER scrambles dots/boxes!
@@ -1089,12 +1129,17 @@ class WasteService:
                 deduped_items.append(it)
         items = deduped_items
 
+        model_label = f"{settings.groq_vision_model} + {settings.groq_model}"
+        if yolo_items:
+            model_label = f"yolo + roboflow + {model_label}"
         return {
             "items": items,
             "rag_chunks": rag_chunks,
-            "model_used": f"{settings.groq_vision_model} + {settings.groq_model}",
+            "model_used": model_label,
             "needs_retake": bool(cls_json.get("needs_retake", False)),
             "retake_message": cls_json.get("retake_message"),
+            "image_quality": img_quality,
+            "quality_warnings": img_warnings,
         }
 
     def classify_text(
@@ -1109,7 +1154,7 @@ class WasteService:
         cache_key = f"txt:{lang}:{norm_text}"
 
         def _compute_text() -> dict[str, Any]:
-            rag_chunks = rag_service.search(text)
+            rag_chunks = rag_service.search(text, language=lang)
             prompt = (
                 f"User described waste item(s): \"{text}\"\n\n"
                 f"Grounded waste & safety rules (RAG):\n{_format_rag_context(rag_chunks)}\n\n"
@@ -1174,6 +1219,8 @@ class WasteService:
         model_used: str,
         needs_retake: bool = False,
         retake_message: str | None = None,
+        image_quality: dict[str, Any] | None = None,
+        quality_warnings: list[str] | None = None,
     ) -> ClassificationResponse:
         now = utcnow()
         sources = _to_rag_sources(rag_chunks)
@@ -1199,6 +1246,8 @@ class WasteService:
                     "rag_sources": [s.model_dump() for s in sources],
                     "language": language,
                     "ai_model": model_used,
+                    "image_quality": image_quality,
+                    "quality_warnings": quality_warnings or [],
                     "created_at": now,
                 }
             )
@@ -1212,6 +1261,8 @@ class WasteService:
             items=items,
             rag_sources=sources,
             ai_model=model_used,
+            image_quality=image_quality,
+            quality_warnings=quality_warnings or [],
             created_at=now,
         )
 
