@@ -1,0 +1,6 @@
+INFO:     Started server process [28272]
+INFO:     Waiting for application startup.
+2026-12-28 16:35:04,969 | INFO | main | Starting EcoLens AI backend...
+2026-12-28 16:35:05,012 | INFO | app.services.rag_service | RAG initialized in mode='tfidf' with 50 chunks from C:\ecolens-ai\docs.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
