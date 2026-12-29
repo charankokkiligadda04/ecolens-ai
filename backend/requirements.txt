@@ -26,8 +26,8 @@ gTTS>=2.5.3,<3.0.0
 # Image quality validation (blur, brightness, resolution)
 pillow>=10.0.0,<13.0.0
 
-# Optional distributed rate limiting backend (set REDIS_URL to enable)
-# redis>=5.0.0,<6.0.0
+# Distributed rate limiting backend (enabled when REDIS_URL is set)
+redis>=5.0.0,<6.0.0
 
 # HTTP & Testing
 httpx>=0.27.0,<1.0.0

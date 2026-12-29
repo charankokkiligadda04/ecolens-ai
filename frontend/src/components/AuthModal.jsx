@@ -178,7 +178,7 @@ export function AuthModal() {
               <input
                 type="password"
                 required
-                minLength={isSignup ? 6 : 1}
+                minLength={isSignup ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t.passwordPlaceholder}

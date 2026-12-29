@@ -159,6 +159,13 @@ class Settings:
     # Distributed rate limiting (optional Redis; falls back to in-memory)
     redis_url: str = os.getenv("REDIS_URL", "").strip()
 
+    # Trusted reverse-proxy hops for client IP detection (0 = ignore X-Forwarded-For).
+    # On Render or similar single-proxy hosts set TRUSTED_PROXY_HOPS=1.
+    trusted_proxy_hops: int = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
+
+    # JWT lifetime in hours
+    jwt_ttl_hours: int = int(os.getenv("JWT_TTL_HOURS", "168"))
+
     # Password recovery (optional SMTP; dev token only when explicitly enabled)
     smtp_host: str = os.getenv("SMTP_HOST", "").strip()
     smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
@@ -239,6 +246,10 @@ class Settings:
                 problems.append("ALLOW_DEV_RESET_TOKEN must be false in production.")
         if self.confidence_temperature <= 0:
             problems.append("CONFIDENCE_TEMPERATURE must be greater than 0; using 1.0.")
+        if self.trusted_proxy_hops < 0 or self.trusted_proxy_hops > 10:
+            problems.append("TRUSTED_PROXY_HOPS must be between 0 and 10; using 0.")
+        if self.jwt_ttl_hours < 1 or self.jwt_ttl_hours > 24 * 90:
+            problems.append("JWT_TTL_HOURS must be between 1 and 2160; using 168.")
         return problems
 
 

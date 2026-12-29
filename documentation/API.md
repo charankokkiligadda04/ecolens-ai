@@ -25,8 +25,8 @@ Validation errors add `errors: [{field, message}]` with code `VALIDATION_ERROR`.
 
 | Method | Path | Auth | Notes |
 | :--- | :--- | :--- | :--- |
-| POST | `/signup` | No | Name, email, password (6+ chars, letter + digit), preferred_language |
-| POST | `/login` | No | Returns JWT (7-day TTL, includes `iat`, `jti`, `tv`) |
+| POST | `/signup` | No | Name (2+ chars), email, password (8+ chars, letter + digit), preferred_language |
+| POST | `/login` | No | Returns JWT with `iss=ecolens-ai`, `aud=ecolens-ai-web`, `iat`, `jti`, `tv`, `exp` (`JWT_TTL_HOURS`, default 7 days). Legacy password hashes are upgraded on success |
 | GET | `/me` | Bearer | Current profile |
 | POST | `/change-password` | Bearer | Verifies current password, revokes old tokens, returns a fresh `token` |
 | POST | `/logout-all` | Bearer | Revokes every token for the account |
@@ -70,8 +70,12 @@ Validation errors add `errors: [{field, message}]` with code `VALIDATION_ERROR`.
 | POST | `/api/voice/transcribe` | Bearer | Audio upload -> text |
 | POST | `/api/voice/speak` | No | Text -> MP3 |
 
-## Rate limits
+## Rate limits and client IP
 
-AI endpoints allow 60 calls per minute per identity (Bearer token, then `X-Client-Id`, then IP). Exceeding the limit returns `429` with `Retry-After` and code `RATE_LIMITED`.
+AI endpoints allow 60 calls per minute per identity: verified JWT `sub` for signed-in requests, otherwise the real client IP. `X-Client-Id` is not trusted for rate limiting, and raw Bearer token strings are never used as keys (tokens rotate). Exceeding the limit returns `429` with `Retry-After` and code `RATE_LIMITED`.
 
-Login allows 5 failed attempts per account per 15 minutes, then returns `429`.
+Client IP comes from `request.client.host`. `X-Forwarded-For` is used only when `TRUSTED_PROXY_HOPS` is above 0 (`1` on Render). With hops set, the right-most trusted entries are read first and the spoofable left prefix is ignored.
+
+Auth endpoints: signup/login/forgot/reset allow 120 requests per minute per client IP. Forgot-password allows 5 reset emails per account hash per 15 minutes. Login allows 5 failed attempts per account per 15 minutes, then returns `429`. When `REDIS_URL` is set, the AI limiter, auth limiter, password-reset limiter, and login throttle are shared through Redis; otherwise each process uses its in-memory store.
+
+If MongoDB is configured in production and unreachable, private endpoints return `503` with code `DATABASE_UNAVAILABLE`, and `/health/ready` returns `503` with `db: false`.

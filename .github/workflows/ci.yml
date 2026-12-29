@@ -34,6 +34,12 @@ jobs:
         run: python scripts/validate_env.py
       - name: Check RAG benchmark dataset
         run: python -c "import json; d=json.load(open('eval/qa_dataset.json',encoding='utf-8')); assert d['total_pairs']>=200 and d['verified_pairs']==d['total_pairs']; print(d['total_pairs'],'pairs verified')"
+      - name: Run RAG retrieval evaluation
+        env:
+          EMBEDDING_MODE: tfidf
+          MONGODB_URI: ""
+          GROQ_API_KEY: ""
+        run: python eval/evaluate_rag.py > /tmp/rag_eval_stdout.json
 
   frontend:
     name: Frontend tests and build

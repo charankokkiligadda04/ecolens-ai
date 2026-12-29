@@ -1,0 +1,289 @@
+{
+  "created_at": "2026-12-29T10:10:50Z",
+  "dataset": {
+    "name": "TACO (Trash Annotations in Context)",
+    "repository": "https://github.com/pedropro/TACO",
+    "paper": "https://arxiv.org/abs/2003.06975",
+    "annotations_url": "https://raw.githubusercontent.com/pedropro/TACO/master/data/annotations.json",
+    "annotations_sha256": "812c2e3f0d336b437f276597715de2abb08bb8a641599c45f593d233ec66457b",
+    "image_host": "https://img.tacodataset.org (Flickr URLs inside annotations.json)",
+    "license_note": "TACO annotations and images follow the upstream repository terms; images come from Flickr under their original licenses."
+  },
+  "mapping": {
+    "class_names": [
+      "biodegradable",
+      "recyclable",
+      "hazardous",
+      "electronic",
+      "residual"
+    ],
+    "taco_to_ecolens": {
+      "bio": [
+        "Food waste"
+      ],
+      "recyclable": [
+        "Aluminium foil",
+        "Other plastic bottle",
+        "Clear plastic bottle",
+        "Glass bottle",
+        "Glass jar",
+        "Glass cup",
+        "Food Can",
+        "Drink can",
+        "Plastic bottle cap",
+        "Metal bottle cap",
+        "Plastic lid",
+        "Metal lid",
+        "Pop tab",
+        "Scrap metal",
+        "Normal paper",
+        "Magazine paper",
+        "Paper bag",
+        "Corrugated carton",
+        "Other carton",
+        "Drink carton",
+        "Meal carton",
+        "Egg carton",
+        "Toilet tube",
+        "Spread tub",
+        "Tupperware",
+        "Other plastic container"
+      ],
+      "hazardous": [
+        "Aerosol"
+      ],
+      "electronic": [
+        "Battery"
+      ],
+      "residual": [
+        "Aluminium blister pack",
+        "Carded blister pack",
+        "Broken glass",
+        "Pizza box",
+        "Paper cup",
+        "Disposable plastic cup",
+        "Foam cup",
+        "Other plastic cup",
+        "Plastic film",
+        "Six pack rings",
+        "Garbage bag",
+        "Other plastic wrapper",
+        "Single-use carrier bag",
+        "Polypropylene bag",
+        "Crisp packet",
+        "Tissues",
+        "Wrapping paper",
+        "Paper straw",
+        "Plastic straw",
+        "Plastic glooves",
+        "Plastic utensils",
+        "Rope & strings",
+        "Shoe",
+        "Squeezable tube",
+        "Styrofoam piece",
+        "Unlabeled litter",
+        "Cigarette",
+        "Plastified paper bag",
+        "Disposable food container",
+        "Foam food container",
+        "Other plastic"
+      ]
+    }
+  },
+  "sampling": {
+    "seed": 42,
+    "max_per_class": 40,
+    "max_images": 160,
+    "candidate_images_per_class": {
+      "0": 7,
+      "1": 836,
+      "2": 10,
+      "3": 2,
+      "4": 1109
+    },
+    "selected_images": 97,
+    "downloaded_images": 97,
+    "skipped_download": 0,
+    "skipped_labels": 0,
+    "min_image_side": 160
+  },
+  "class_annotation_counts": {
+    "0": 8,
+    "1": 155,
+    "2": 10,
+    "3": 2,
+    "4": 193
+  },
+  "class_image_counts": {
+    "0": 7,
+    "1": 68,
+    "2": 10,
+    "3": 2,
+    "4": 66
+  },
+  "validation_before_split": {
+    "valid": true,
+    "images": 97,
+    "labels": 97,
+    "empty_labels": 0,
+    "malformed_lines": 0,
+    "out_of_range": 0,
+    "invalid_class": 0,
+    "class_counts": {
+      "0": 8,
+      "1": 155,
+      "2": 10,
+      "3": 2,
+      "4": 193
+    },
+    "duplicate_image_groups": 97,
+    "near_duplicate_images": 0,
+    "issue_count": 0,
+    "warnings": [
+      "Class imbalance ratio is 96.5; consider more data or weighting."
+    ]
+  },
+  "split_manifest": {
+    "dataset_dir": "data\\taco_baseline\\flat",
+    "out_dir": "data\\taco_baseline\\split",
+    "seed": 42,
+    "ratios": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15
+    },
+    "duplicate_group_count": 97,
+    "leakage_check": {
+      "groups_in_multiple_splits": 0,
+      "passed": true
+    }
+  },
+  "split_counts": {
+    "train": {
+      "images": 68,
+      "groups": 68
+    },
+    "val": {
+      "images": 15,
+      "groups": 15
+    },
+    "test": {
+      "images": 14,
+      "groups": 14
+    }
+  },
+  "test_images_source": [
+    {
+      "stem": "taco_00016",
+      "taco_image_id": 16,
+      "url": "https://img.tacodataset.org/img/33978204438.jpg",
+      "width": 1537,
+      "height": 2049,
+      "labels": 2
+    },
+    {
+      "stem": "taco_00023",
+      "taco_image_id": 23,
+      "url": "https://img.tacodataset.org/img/47803340592.jpg",
+      "width": 1537,
+      "height": 2049,
+      "labels": 4
+    },
+    {
+      "stem": "taco_00054",
+      "taco_image_id": 54,
+      "url": "https://img.tacodataset.org/img/47066077624.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 3
+    },
+    {
+      "stem": "taco_00056",
+      "taco_image_id": 56,
+      "url": "https://img.tacodataset.org/img/33978214998.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 2
+    },
+    {
+      "stem": "taco_00068",
+      "taco_image_id": 68,
+      "url": "https://img.tacodataset.org/img/46939272735.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 2
+    },
+    {
+      "stem": "taco_00082",
+      "taco_image_id": 82,
+      "url": "https://img.tacodataset.org/img/47855536111.jpg",
+      "width": 3264,
+      "height": 2448,
+      "labels": 7
+    },
+    {
+      "stem": "taco_00300",
+      "taco_image_id": 300,
+      "url": "https://olm-s3.s3.eu-west-1.amazonaws.com/2019/04/01/y5A3l6LUzhWEkRac2NfxIYAlhFnA8HSzDl8nyqsZ.jpeg",
+      "width": 5312,
+      "height": 2988,
+      "labels": 2
+    },
+    {
+      "stem": "taco_00380",
+      "taco_image_id": 380,
+      "url": "https://olm-s3.s3.eu-west-1.amazonaws.com/2019/07/13/JMk6XOQaECF6enF59z7cLFlhuedKzgucu0iw0kkJ.jpeg",
+      "width": 3120,
+      "height": 4160,
+      "labels": 2
+    },
+    {
+      "stem": "taco_00433",
+      "taco_image_id": 433,
+      "url": "https://olm-s3.s3.eu-west-1.amazonaws.com/2019/05/05/20Hh1RUyzc26AM0OCdygr5YNZQyGL03eFJmdhRCn.jpeg",
+      "width": 3120,
+      "height": 4160,
+      "labels": 1
+    },
+    {
+      "stem": "taco_00841",
+      "taco_image_id": 841,
+      "url": "https://img.tacodataset.org/img/47803638652.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 2
+    },
+    {
+      "stem": "taco_01083",
+      "taco_image_id": 1083,
+      "url": "https://img.tacodataset.org/img/47066765964.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 1
+    },
+    {
+      "stem": "taco_01147",
+      "taco_image_id": 1147,
+      "url": "https://img.tacodataset.org/img/47804035482.jpg",
+      "width": 3680,
+      "height": 2760,
+      "labels": 6
+    },
+    {
+      "stem": "taco_01234",
+      "taco_image_id": 1234,
+      "url": "https://img.tacodataset.org/img/33979002788.jpg",
+      "width": 2448,
+      "height": 3264,
+      "labels": 5
+    },
+    {
+      "stem": "taco_01287",
+      "taco_image_id": 1287,
+      "url": "https://img.tacodataset.org/img/32912209527.jpg",
+      "width": 3264,
+      "height": 2448,
+      "labels": 2
+    }
+  ]
+}

@@ -11,6 +11,8 @@ Run `python backend/scripts/validate_env.py` to check the configuration.
 | `APP_NAME` | `EcoLens AI` | Shown in API metadata |
 | `FRONTEND_URL` | `http://localhost:5173` | Comma-separated allowed CORS origins |
 | `JWT_SECRET` | dev value | Must be a long random string in production |
+| `JWT_TTL_HOURS` | `168` | Token lifetime in hours (1–720) |
+| `TRUSTED_PROXY_HOPS` | `0` | Number of trusted reverse proxies. `0` ignores `X-Forwarded-For`; set `1` on Render |
 | `MAX_IMAGE_MB` | `8` | Upload size limit |
 | `MAX_AUDIO_MB` | `10` | Voice upload size limit |
 
@@ -43,7 +45,7 @@ Run `python backend/scripts/validate_env.py` to check the configuration.
 
 | Variable | Notes |
 | :--- | :--- |
-| `MONGODB_URI` | Leave empty for in-memory fallback |
+| `MONGODB_URI` | Leave empty for the local in-memory fallback. In production, if set and unreachable the API returns `503 DATABASE_UNAVAILABLE` instead of using memory |
 | `MONGODB_DB_NAME` | Default `waste_assistant` |
 | `LOG_LEVEL` / `LOG_FORMAT` | `LOG_FORMAT=json` for structured logs |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | Optional tracing |
@@ -52,7 +54,7 @@ Run `python backend/scripts/validate_env.py` to check the configuration.
 
 | Variable | Notes |
 | :--- | :--- |
-| `REDIS_URL` | Optional free Redis for shared rate limits. Falls back to memory |
+| `REDIS_URL` | Optional free Redis (e.g. Upstash) for shared AI/auth/reset rate limits and login throttle. Falls back to memory if unset or unreachable |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Optional reset mail delivery |
 | `PASSWORD_RESET_TTL_MINUTES` | Default `30` |
 | `ALLOW_DEV_RESET_TOKEN` | Local tests only. Must be `false` in production |

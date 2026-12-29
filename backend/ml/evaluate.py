@@ -66,6 +66,7 @@ def main() -> int:
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--output", default="reports/yolo_eval.json")
     parser.add_argument("--experiment", default=None, help="Optional experiment.json for metadata")
+    parser.add_argument("--markdown", default=None, help="Optional markdown report path")
     args = parser.parse_args()
 
     images_dir = Path(args.images)
@@ -85,6 +86,9 @@ def main() -> int:
     class_names = [str(v) for _, v in sorted((model.names or {}).items())]
     stems = {p.stem for p in image_paths}
     gts, _ = load_ground_truth(labels_dir, stems)
+
+    # Warm up model loading and lazy inference once before timing.
+    model.predict(source=str(image_paths[0]), conf=args.conf, imgsz=args.imgsz, verbose=False)
 
     predictions: list[dict[str, Any]] = []
     latencies: list[float] = []
@@ -116,14 +120,8 @@ def main() -> int:
                 }
             )
 
-    # Ground-truth boxes use normalized coordinates scaled by 1000. Keep predictions in
-    # the same normalized space so any image size works with identical comparison.
-    normalized_preds = []
-    for pred in predictions:
-        x1, y1, x2, y2 = pred["bbox"]
-        # Pixel boxes are normalized by the image dimensions read from the model result.
-        normalized_preds.append(pred)
-    # Convert ground-truth normalized boxes to pixels per image using PIL when available.
+    # Ground-truth boxes use normalized coordinates scaled by 1000. Predictions are
+    # already in pixels, so convert ground-truth boxes to pixels per image.
     try:
         from PIL import Image
 
@@ -159,6 +157,42 @@ def main() -> int:
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    if args.markdown:
+        md_path = Path(args.markdown)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "# Computer Vision Baseline Evaluation",
+            "",
+            f"Generated: {report['generated_at']}",
+            "",
+            f"- Model: `{args.model}` ({report['model_size_bytes']} bytes)",
+            f"- Test images: {report['images']}",
+            f"- Confidence threshold: {args.conf}; input size: {args.imgsz}",
+            f"- Latency (ms, warm): mean {report['latency']['mean_ms']}, median {report['latency']['median_ms']}, p95 {report['latency']['p95_ms']}, max {report['latency']['max_ms']}",
+            "",
+            "## Overall detection metrics",
+            "",
+            "| Metric | Value |",
+            "| :--- | ---: |",
+            f"| Predictions | {metrics['predictions']} |",
+            f"| Ground-truth boxes | {metrics['ground_truths']} |",
+            f"| TP / FP / FN (IoU 0.5) | {metrics['tp']} / {metrics['fp']} / {metrics['fn']} |",
+            f"| Precision | {metrics['precision']:.4f} |",
+            f"| Recall | {metrics['recall']:.4f} |",
+            f"| F1 | {metrics['f1']:.4f} |",
+            f"| mAP50 | {metrics['mAP50']:.4f} |",
+            f"| mAP50-95 | {metrics['mAP50_95']:.4f} |",
+            "",
+            "## Class-wise results",
+            "",
+            "| Class | GT boxes | Precision | Recall | F1 | AP50 |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for cls_name, vals in metrics["per_class"].items():
+            lines.append(
+                f"| {cls_name} | {vals['gt_count']} | {vals['precision']:.4f} | {vals['recall']:.4f} | {vals['f1']:.4f} | {vals['ap50']:.4f} |"
+            )
+        md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(out_path), "mAP50": metrics["mAP50"], "mAP50_95": metrics["mAP50_95"]}))
     return 0
 

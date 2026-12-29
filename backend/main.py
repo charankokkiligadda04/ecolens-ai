@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.config import DEFAULT_JWT_SECRET, SUPPORTED_LANGUAGES, settings
-from app.db import db
+from app.db import DatabaseUnavailableError, db
 from app.logging_config import configure_logging
 from app.metrics import (
     get_active_users_count,
@@ -31,7 +31,7 @@ from app.metrics import (
     set_total_users,
 )
 from app.routers import auth, chat, classify, engagement, guides, history, tools, voice
-from app.security import SECURITY_HEADERS, ai_rate_limiter
+from app.security import SECURITY_HEADERS, ai_rate_limiter, client_ip_from_request, hash_key, login_throttle
 from app.services.llm_service import LLMCallError, LLMNotConfiguredError, LLMRateLimitError
 from app.services.rag_service import rag_service
 
@@ -173,12 +173,17 @@ async def security_guard(request: Request, call_next):
         "/api/quiz",
     )
     if request.method != "OPTIONS" and path.startswith(ai_prefixes):
+        identity = None
         auth_header = request.headers.get("authorization") or ""
-        client_id = (request.headers.get("x-client-id") or "").strip()
-        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-        ip = forwarded or (request.client.host if request.client else "unknown")
-        identity = auth_header or client_id or ip
-        allowed, retry_after = ai_rate_limiter.check(identity)
+        if auth_header.lower().startswith("bearer "):
+            claims = auth._decode_jwt(auth_header.split(" ", 1)[1].strip())
+            if claims and claims.get("sub"):
+                # Key on the verified account, not on the rotating token string.
+                identity = f"user:{claims['sub']}"
+        if identity is None:
+            # Unauthenticated/invalid calls share one bucket per real client IP.
+            identity = f"ip:{client_ip_from_request(request)}"
+        allowed, retry_after = ai_rate_limiter.check(hash_key(identity))
         if not allowed:
             return JSONResponse(
                 status_code=429,
@@ -200,8 +205,7 @@ async def track_active_users(request: Request, call_next):
     if path not in ("/metrics", "/health", "/", "/docs", "/openapi.json") and request.method != "OPTIONS":
         client_id = (request.headers.get("x-client-id") or "").strip()
         auth_header = request.headers.get("authorization") or ""
-        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-        ip = forwarded or (request.client.host if request.client else "unknown")
+        ip = client_ip_from_request(request)
         ua = request.headers.get("user-agent") or ""
         # Prioritize per-browser X-Client-Id so 100 students on shared campus Wi-Fi count individually
         raw_key = client_id or auth_header or f"{ip}|{ua[:64]}"
@@ -228,6 +232,14 @@ async def handle_validation_error(_: Request, exc: RequestValidationError) -> JS
             "code": "VALIDATION_ERROR",
             "errors": errors,
         },
+    )
+
+
+@app.exception_handler(DatabaseUnavailableError)
+async def handle_db_unavailable(_: Request, exc: DatabaseUnavailableError) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": str(exc), "code": "DATABASE_UNAVAILABLE"},
     )
 
 
@@ -282,6 +294,8 @@ async def health() -> dict:
         "yolo_configured": bool(settings.yolo_model_path),
         "yolo_status": __import__("app.services.vision_engine", fromlist=["yolo_provider"]).yolo_provider.last_status,
         "rate_limiter_backend": ai_rate_limiter.backend,
+        "login_throttle_backend": login_throttle.backend,
+        "trusted_proxy_hops": settings.trusted_proxy_hops,
         "db_mode": db.mode,
         "rag_mode": rag_service.active_mode,
         "rag_chunks": rag_service.chunk_count,
@@ -310,7 +324,7 @@ async def health_live() -> dict:
 async def health_ready() -> JSONResponse:
     """Readiness probe: RAG is loaded and the datastore answers."""
     rag_ok = rag_service.chunk_count > 0
-    db_ok = True
+    db_ok = db.mode != "unavailable"
     try:
         if db.mode == "mongodb":
             db.count_users()

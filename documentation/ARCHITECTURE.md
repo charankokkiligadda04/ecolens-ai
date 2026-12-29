@@ -6,12 +6,12 @@
 flowchart LR
     U[Browser / Mobile Web] -->|HTTPS| F[React + Vite Frontend<br/>Vercel]
     F -->|REST + JWT| B[FastAPI Backend<br/>Render / local]
-    B --> A[Auth service<br/>JWT + token_version + PBKDF2]
-    B --> R[Rate limiter<br/>Redis or memory]
+    B --> A[Auth service<br/>HS256 JWT (iss/aud/tv)<br/>PBKDF2-SHA256 600k]
+    B --> R[Rate limiter + login throttle<br/>Redis or memory fallback]
     B --> V[Vision pipeline<br/>Roboflow + YOLO + VLM]
     B --> G[RAG service<br/>BM25 + TF-IDF + FAISS + rerank]
     B --> L[LLM failover<br/>Groq, Gemini, Mistral, OpenRouter]
-    B --> D[(MongoDB Atlas<br/>or in-memory fallback)]
+    B --> D[(MongoDB Atlas<br/>dev in-memory fallback,<br/>production 503 if down)]
     V --> Q[Image quality check<br/>blur, light, resolution]
     V --> C[Calibration + uncertainty]
     G --> K[docs/ Markdown<br/>provenance frontmatter]
@@ -49,9 +49,9 @@ sequenceDiagram
 | :--- | :--- |
 | `backend/main.py` | App factory, CORS, security headers, request IDs, access logs, health probes, error mapping |
 | `backend/app/config.py` | Environment settings and production config validation |
-| `backend/app/db.py` | MongoDB repository with reconnect + in-memory fallback, indexes, password reset tokens |
-| `backend/app/security.py` | Sliding-window rate limiter (Redis or memory), login throttle, password policy, upload signature checks |
-| `backend/app/routers/auth.py` | Signup, login, JWT lifecycle (iat, jti, tv), password change/reset, logout-all |
+| `backend/app/db.py` | MongoDB repository with reconnect, in-memory fallback for dev/tests, `unavailable` mode in production when Atlas fails, indexes, password reset tokens |
+| `backend/app/security.py` | Sliding-window distributed limiter (Redis or memory), distributed login throttle, password-reset limiter, trusted-proxy client IP resolver, password policy, upload signature checks |
+| `backend/app/routers/auth.py` | Signup, login, HS256 JWT with `iss`/`aud`/`iat`/`jti`/`tv`, PBKDF2-SHA256 600k with legacy rehash on login, password change/reset, logout-all |
 | `backend/app/routers/classify.py` | Image/text classification endpoints |
 | `backend/app/routers/tools.py` | Composting, reuse, household plans |
 | `backend/app/routers/engagement.py` | Posters, quizzes |
@@ -71,9 +71,10 @@ sequenceDiagram
 ## Data isolation
 
 - Every private collection row is keyed by `client_id = "user-" + <JWT sub>`.
-- `require_user` verifies signature, expiry, `iat`, `jti`, and `token_version`.
-- Password change, password reset, and logout-all bump `token_version`, which revokes every older token.
+- `require_user` verifies signature (HS256), `iss`/`aud`, expiry, `iat`, `jti`, and `token_version`.
+- Password change, password reset, and logout-all bump `token_version`, which revokes every older token. A login-time hash upgrade does not bump `token_version`.
 - Every query filters on the authenticated scope. Cross-user reads/deletes return 404.
+- AI rate limiting keys on the verified JWT `sub` (not the raw token). Anonymous calls share one bucket per client IP from `TRUSTED_PROXY_HOPS`.
 
 ## Caching and cost control
 
@@ -83,7 +84,7 @@ sequenceDiagram
 
 ## Known limits
 
-- In-memory rate limiting and caching are per process. Set `REDIS_URL` for shared rate limits across instances.
-- MongoDB repository reconnects once on error and then raises; it does not queue writes.
+- In-memory rate limiting, login throttling, and caching are per process. Set `REDIS_URL` for shared rate limits and login lockouts across instances; if Redis fails, the limiter falls back to memory and stays available.
+- MongoDB repository reconnects once on error and then raises; it does not queue writes. In production a failed initial Mongo connection sets `mode=unavailable` and requests return `503` instead of using an empty memory store.
 - Dense FAISS retrieval is enabled only when `sentence-transformers` and `faiss-cpu` are installed.
 - Local YOLO inference is enabled only when `ultralytics` is installed and `YOLO_MODEL_PATH` is set.

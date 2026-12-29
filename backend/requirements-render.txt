@@ -29,3 +29,7 @@ httpx>=0.27.0,<1.0.0
 
 # TLS CA bundle for MongoDB Atlas on Render
 certifi>=2024.0.0
+
+# Optional shared rate limiting / login throttling when REDIS_URL is set
+# (pure-Python client, small footprint; free Redis such as Upstash works).
+redis>=5.0.0,<6.0.0

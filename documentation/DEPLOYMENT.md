@@ -22,10 +22,24 @@ Vercel build env: `VITE_API_URL=https://ecolens-ai-backend.onrender.com`.
 
 Required Render environment variables:
 `MONGODB_URI`, `MONGODB_DB_NAME`, `JWT_SECRET`, `FRONTEND_URL` (comma-separated origins),
-`GROQ_API_KEY`, `EMBEDDING_MODE=tfidf`, `APP_ENV=production`, `ROBOFLOW_API_KEY` (optional),
-`LANGFUSE_*` (optional), `SMTP_*` (optional for password reset mail), `REDIS_URL` (optional).
+`GROQ_API_KEY`, `EMBEDDING_MODE=tfidf`, `APP_ENV=production`, `TRUSTED_PROXY_HOPS=1`,
+`ROBOFLOW_API_KEY` (optional), `LANGFUSE_*` (optional), `SMTP_*` (optional for password reset mail),
+`REDIS_URL` (optional free Upstash Redis for shared rate limits and login throttling),
+`JWT_TTL_HOURS` (optional, default 168).
 
 Set `JWT_SECRET` to a long random value. Production startup logs a warning for weak config.
+`TRUSTED_PROXY_HOPS=1` makes `X-Forwarded-For` handling safe behind Render's proxy; leave it `0` locally.
+If MongoDB is unreachable in production, private endpoints return `503 DATABASE_UNAVAILABLE`
+instead of an empty memory store, and `/health/ready` returns `503`.
+
+### Deploying this branch (manual)
+
+1. Render dashboard -> service -> **Manual Deploy** -> Deploy latest commit (or use the Render API/deploy hook).
+2. Add `TRUSTED_PROXY_HOPS=1` and (optionally) `REDIS_URL` to the Render environment.
+3. Check `GET /health` for `trusted_proxy_hops`, `login_throttle_backend`, and `rate_limiter_backend`.
+4. Deploy the frontend with the command below, then check the password hint says **Minimum 8 characters**.
+
+GitHub Actions does not deploy. The frontend URL currently serves commit `98280df`; backend changes from this branch are not live until you deploy them.
 
 ### Frontend deploy
 

@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-29T09:36:35Z",
+  "generated_at": "2026-12-29T10:15:19Z",
   "retrieval_mode": "tfidf",
   "embedding_mode_setting": "tfidf",
   "chunks_indexed": 52,
   "qa_pairs_evaluated": 308,
   "metrics": {
     "precision@1": 0.9513,
-    "precision@3": 0.3333,
-    "precision@5": 0.2,
     "recall@1": 0.9513,
+    "precision@3": 0.3333,
     "recall@3": 1.0,
+    "precision@5": 0.2,
     "recall@5": 1.0
   },
   "mrr": 0.9756,
@@ -17,9 +17,9 @@
   "answer_faithfulness_at_1": 0.963,
   "answer_faithfulness_at_k": 1.0,
   "latency_ms": {
-    "mean": 2.81,
-    "p95": 4.705,
-    "max": 6.201
+    "mean": 1.18,
+    "p95": 1.808,
+    "max": 3.356
   },
   "per_source": {
     "categories.md": {
@@ -75,6 +75,160 @@
       "hit_at_1": 1.0,
       "mrr": 1.0,
       "answer_faithfulness_at_k": 1.0
+    }
+  },
+  "scenarios": {
+    "full_question": {
+      "scenario": "full_question",
+      "metrics": {
+        "precision@1": 0.9513,
+        "recall@1": 0.9513,
+        "precision@3": 0.3333,
+        "recall@3": 1.0,
+        "precision@5": 0.2,
+        "recall@5": 1.0
+      },
+      "mrr": 0.9756,
+      "hit_at_1": 0.9513,
+      "answer_faithfulness_at_1": 0.963,
+      "answer_faithfulness_at_k": 1.0,
+      "latency_ms": {
+        "mean": 1.18,
+        "p95": 1.808,
+        "max": 3.356
+      },
+      "per_source": {
+        "categories.md": {
+          "pairs": 42,
+          "hit_at_1": 0.8095,
+          "mrr": 0.9048,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "composting.md": {
+          "pairs": 48,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "ewaste_hazardous.md": {
+          "pairs": 36,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/glass.md": {
+          "pairs": 24,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/metal.md": {
+          "pairs": 22,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/organic.md": {
+          "pairs": 20,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/paper.md": {
+          "pairs": 26,
+          "hit_at_1": 0.7308,
+          "mrr": 0.8654,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/plastic.md": {
+          "pairs": 40,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "reuse_ideas.md": {
+          "pairs": 50,
+          "hit_at_1": 1.0,
+          "mrr": 1.0,
+          "answer_faithfulness_at_k": 1.0
+        }
+      }
+    },
+    "key_term_only": {
+      "scenario": "key_term_only",
+      "metrics": {
+        "precision@1": 0.6071,
+        "recall@1": 0.6071,
+        "precision@3": 0.2846,
+        "recall@3": 0.8539,
+        "precision@5": 0.189,
+        "recall@5": 0.9448
+      },
+      "mrr": 0.7369,
+      "hit_at_1": 0.6071,
+      "answer_faithfulness_at_1": 0.6868,
+      "answer_faithfulness_at_k": 0.9714,
+      "latency_ms": {
+        "mean": 0.407,
+        "p95": 0.975,
+        "max": 1.399
+      },
+      "per_source": {
+        "categories.md": {
+          "pairs": 42,
+          "hit_at_1": 0.2857,
+          "mrr": 0.5294,
+          "answer_faithfulness_at_k": 0.9192
+        },
+        "composting.md": {
+          "pairs": 48,
+          "hit_at_1": 0.7083,
+          "mrr": 0.7993,
+          "answer_faithfulness_at_k": 0.9772
+        },
+        "ewaste_hazardous.md": {
+          "pairs": 36,
+          "hit_at_1": 0.5278,
+          "mrr": 0.6773,
+          "answer_faithfulness_at_k": 0.9788
+        },
+        "materials/glass.md": {
+          "pairs": 24,
+          "hit_at_1": 0.75,
+          "mrr": 0.8278,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/metal.md": {
+          "pairs": 22,
+          "hit_at_1": 0.7273,
+          "mrr": 0.8144,
+          "answer_faithfulness_at_k": 0.9697
+        },
+        "materials/organic.md": {
+          "pairs": 20,
+          "hit_at_1": 0.6,
+          "mrr": 0.7392,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/paper.md": {
+          "pairs": 26,
+          "hit_at_1": 0.6154,
+          "mrr": 0.7353,
+          "answer_faithfulness_at_k": 1.0
+        },
+        "materials/plastic.md": {
+          "pairs": 40,
+          "hit_at_1": 0.575,
+          "mrr": 0.7029,
+          "answer_faithfulness_at_k": 0.9417
+        },
+        "reuse_ideas.md": {
+          "pairs": 50,
+          "hit_at_1": 0.74,
+          "mrr": 0.8433,
+          "answer_faithfulness_at_k": 0.9889
+        }
+      }
     }
   }
 }

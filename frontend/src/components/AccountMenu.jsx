@@ -104,8 +104,8 @@ export function AccountMenu({ onNavigate }) {
     e.preventDefault();
     setError("");
     setDone(false);
-    if (newPw.length < 6) {
-      setError(t.passwordTooShort || "New password must have at least 6 characters.");
+    if (newPw.length < 8) {
+      setError(t.passwordTooShort || "New password must have at least 8 characters.");
       return;
     }
     setSaving(true);
@@ -248,7 +248,7 @@ export function AccountMenu({ onNavigate }) {
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
                 required
-                minLength={6}
+                minLength={8}
                 placeholder={t.passwordPlaceholder}
                 className={`mb-3 w-full rounded-lg border px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-cyan-500/15 ${
                   isDark

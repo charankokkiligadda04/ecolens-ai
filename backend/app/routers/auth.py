@@ -1,12 +1,16 @@
 """Auth routes & reusable JWT dependency for strict per-user data isolation.
 
 Security features:
-- Salted PBKDF2-SHA256 password hashing (120k iterations).
-- HS256 JWTs with iat, jti, exp, and token_version (`tv`) claims.
-- Token revocation: password change or logout-all bumps token_version.
-- Login throttling per account and constant-work verification for unknown emails.
+- PBKDF2-HMAC-SHA256 password hashing with 600,000 iterations (OWASP 2023
+  guidance). Legacy 120k unsalted-format hashes still verify and are upgraded
+  on the next successful login.
+- HS256 JWTs with iss, aud, iat, jti, exp, tv (token_version) claims.
+- Token revocation: password change, password reset, or logout-all bumps token_version.
+- Login throttling per account (Redis-shared when REDIS_URL is set) and
+  constant-work verification for unknown emails.
+- Per-IP limits on auth endpoints and per-account limits on password reset mail.
 - Password recovery with single-use, hashed, expiring reset tokens.
-- Password policy enforced on signup, change, and reset.
+- Password policy (8+ chars, letter + digit) enforced on signup, change, and reset.
 """
 
 from __future__ import annotations
@@ -34,29 +38,63 @@ from app.schemas import (
     SignupRequest,
     UserInfo,
 )
-from app.security import login_throttle, validate_password
+from app.security import (
+    auth_rate_limiter,
+    client_ip_from_request,
+    hash_key,
+    login_throttle,
+    password_reset_limiter,
+    validate_password,
+)
 from app.services.email_service import send_password_reset_email
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
-_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
+JWT_ISSUER = "ecolens-ai"
+JWT_AUDIENCE = "ecolens-ai-web"
+PBKDF2_ITERATIONS = 600_000
+LEGACY_PBKDF2_ITERATIONS = 120_000
+_PBKDF2_PREFIX = "pbkdf2_sha256"
 
 
-def _hash_password(password: str) -> str:
+def _hash_password(password: str, iterations: int = PBKDF2_ITERATIONS) -> str:
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-    return f"{salt}${dk.hex()}"
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations)
+    return f"{_PBKDF2_PREFIX}${iterations}${salt}${dk.hex()}"
 
 
 def _verify_password(password: str, stored: str) -> bool:
+    """Verify current-format and legacy password hashes safely."""
+    if not stored:
+        return False
     try:
-        salt, expected_hex = stored.split("$", 1)
+        if stored.startswith(f"{_PBKDF2_PREFIX}$"):
+            _, iters_raw, salt, expected_hex = stored.split("$", 3)
+            iterations = int(iters_raw)
+            if iterations < 10_000 or iterations > 2_000_000:
+                return False
+        else:
+            # Legacy format: salt$hash with 120,000 iterations.
+            salt, expected_hex = stored.split("$", 1)
+            iterations = LEGACY_PBKDF2_ITERATIONS
     except (ValueError, AttributeError):
         return False
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations
+    )
     return hmac.compare_digest(dk.hex(), expected_hex)
+
+
+def _needs_rehash(stored: str) -> bool:
+    try:
+        if stored.startswith(f"{_PBKDF2_PREFIX}$"):
+            _, iters_raw, _salt, _hash = stored.split("$", 3)
+            return int(iters_raw) < PBKDF2_ITERATIONS
+    except ValueError:
+        return False
+    return True
 
 
 # Pre-computed hash used to keep login timing similar for unknown emails.
@@ -74,17 +112,20 @@ def _b64url_decode(data: str) -> bytes:
 
 def _create_jwt(user_id: str, email: str, name: str, token_version: int = 0) -> str:
     now = int(time.time())
+    ttl_seconds = max(1, int(settings.jwt_ttl_hours)) * 3600
     header = _b64url(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
     payload = _b64url(
         json.dumps(
             {
+                "iss": JWT_ISSUER,
+                "aud": JWT_AUDIENCE,
                 "sub": user_id,
                 "email": email,
                 "name": name,
                 "iat": now,
                 "jti": uuid.uuid4().hex,
                 "tv": int(token_version),
-                "exp": now + _TOKEN_TTL_SECONDS,
+                "exp": now + ttl_seconds,
             },
             separators=(",", ":"),
         ).encode()
@@ -114,11 +155,15 @@ def _decode_jwt(token: str) -> dict | None:
             return None
         data = json.loads(_b64url_decode(payload).decode("utf-8"))
         now = int(time.time())
-        if int(data.get("exp", 0)) < now:
+        if data.get("iss") != JWT_ISSUER or data.get("aud") != JWT_AUDIENCE:
+            return None
+        if int(data.get("exp", 0)) <= now:
             return None
         if int(data.get("iat", 0)) > now + 60:
             return None
-        if not data.get("sub") or not data.get("jti"):
+        if not isinstance(data.get("sub"), str) or not data.get("sub"):
+            return None
+        if not data.get("jti"):
             return None
         return data
     except Exception:
@@ -141,6 +186,16 @@ def _issue_token(user: dict) -> str:
         name=user["name"],
         token_version=int(user.get("token_version", 0) or 0),
     )
+
+
+def _enforce_limit(limiter, key: str, detail: str) -> None:
+    allowed, retry_after = limiter.check(key)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=detail,
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def require_user(authorization: str | None = Header(default=None)) -> dict:
@@ -172,7 +227,12 @@ def user_scope_id(user: dict) -> str:
 
 
 @router.post("/signup", response_model=AuthResponse)
-def signup(payload: SignupRequest) -> AuthResponse:
+def signup(payload: SignupRequest, request: Request) -> AuthResponse:
+    _enforce_limit(
+        auth_rate_limiter,
+        f"signup:{client_ip_from_request(request)}",
+        "Too many signup attempts. Please wait a moment and try again.",
+    )
     email = payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
@@ -210,7 +270,12 @@ def signup(payload: SignupRequest) -> AuthResponse:
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest) -> AuthResponse:
+def login(payload: LoginRequest, request: Request) -> AuthResponse:
+    _enforce_limit(
+        auth_rate_limiter,
+        f"login:{client_ip_from_request(request)}",
+        "Too many login requests. Please wait a moment and try again.",
+    )
     email = payload.email.strip().lower()
     locked, retry_after = login_throttle.is_locked(email)
     if locked:
@@ -225,11 +290,18 @@ def login(payload: LoginRequest) -> AuthResponse:
         _verify_password(payload.password, _DUMMY_HASH)
         login_throttle.record_failure(email)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-    if not _verify_password(payload.password, user.get("password_hash", "")):
+    stored_hash = user.get("password_hash", "")
+    if not _verify_password(payload.password, stored_hash):
         login_throttle.record_failure(email)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     login_throttle.reset(email)
+    if _needs_rehash(stored_hash):
+        try:
+            # Upgrade legacy/weaker hashes without invalidating the user's sessions.
+            db.set_password_hash(user["id"], _hash_password(payload.password))
+        except Exception as exc:
+            logger.warning("Password rehash skipped: %s", exc)
     token = _issue_token(user)
     return AuthResponse(token=token, user=_to_user_info(user))
 
@@ -264,7 +336,17 @@ def logout_all(user: dict = Depends(require_user)) -> dict:
 @router.post("/forgot-password")
 def forgot_password(payload: ForgotPasswordRequest, request: Request) -> dict:
     """Request a password reset. Always returns success to avoid account enumeration."""
+    _enforce_limit(
+        auth_rate_limiter,
+        f"forgot:{client_ip_from_request(request)}",
+        "Too many password reset requests. Please wait a moment and try again.",
+    )
     email = payload.email.strip().lower()
+    _enforce_limit(
+        password_reset_limiter,
+        f"reset-mail:{hash_key(email)}",
+        "Too many reset emails requested for this account. Please wait before trying again.",
+    )
     generic = {"ok": True, "detail": "If that email exists, a reset link has been sent."}
     user = db.get_user_by_email(email)
     if user is None:
@@ -286,7 +368,12 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request) -> dict:
 
 
 @router.post("/reset-password")
-def reset_password(payload: ResetPasswordRequest) -> dict:
+def reset_password(payload: ResetPasswordRequest, request: Request) -> dict:
+    _enforce_limit(
+        auth_rate_limiter,
+        f"reset:{client_ip_from_request(request)}",
+        "Too many password reset attempts. Please wait a moment and try again.",
+    )
     weak = validate_password(payload.new_password)
     if weak:
         raise HTTPException(status_code=400, detail=weak)
