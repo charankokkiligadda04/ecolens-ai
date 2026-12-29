@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Cpu, Leaf, Radar, Recycle, ScanLine, Waves } from "lucide-react";
+import { Cpu, Leaf, Radar, Recycle, ScanLine } from "lucide-react";
 
 const PINGS = [
-  { Icon: ScanLine, label: "VISION / ONLINE", x: "left-[4%]", y: "top-[24%]", color: "text-cyan-600/40", cls: "animate-drift-1" },
-  { Icon: Recycle, label: "RAG / INDEXED", x: "right-[5%]", y: "top-[30%]", color: "text-emerald-600/40", cls: "animate-drift-2" },
-  { Icon: Waves, label: "VOICE / 5 LANGS", x: "left-[6%]", y: "bottom-[20%]", color: "text-teal-600/40", cls: "animate-drift-3" },
-  { Icon: Cpu, label: "MODEL / READY", x: "right-[6%]", y: "bottom-[24%]", color: "text-indigo-500/35", cls: "animate-drift-4" },
+  { Icon: ScanLine, label: "SCAN / WASTE PHOTO", x: "left-[4%]", y: "top-[24%]", color: "text-cyan-600/40", cls: "animate-drift-1" },
+  { Icon: Recycle, label: "RECYCLE / CLEAN DRY", x: "right-[5%]", y: "top-[30%]", color: "text-emerald-600/40", cls: "animate-drift-2" },
+  { Icon: Leaf, label: "COMPOST / WET WASTE", x: "left-[6%]", y: "bottom-[20%]", color: "text-teal-600/40", cls: "animate-drift-3" },
+  { Icon: Cpu, label: "E-WASTE / DROP-OFF", x: "right-[6%]", y: "bottom-[24%]", color: "text-indigo-500/35", cls: "animate-drift-4" },
 ];
 
 /**
@@ -59,7 +59,7 @@ export function EcoBackdrop() {
       <div className="fixed bottom-4 left-5 hidden items-center gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-slate-500 shadow-sm backdrop-blur-md md:flex">
         <Radar className="h-3.5 w-3.5 text-cyan-600" />
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
-        ECO-SYSTEM ACTIVE
+        SORT SMART / LIVE
         <Leaf className="h-3 w-3 text-emerald-600" />
       </div>
     </div>
