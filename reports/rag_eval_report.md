@@ -1,6 +1,6 @@
 # RAG Retrieval Evaluation Report
 
-Generated: 2026-12-29T10:15:19Z
+Generated: 2026-12-29T10:40:59Z
 
 ## Setup
 
@@ -25,8 +25,8 @@ Generated: 2026-12-29T10:15:19Z
 | Hit@1 | 0.9513 |
 | Answer faithfulness (top-1 context) | 0.9630 |
 | Answer faithfulness (top-5 context) | 1.0000 |
-| Retrieval latency mean (ms) | 1.180 |
-| Retrieval latency p95 (ms) | 1.808 |
+| Retrieval latency mean (ms) | 1.135 |
+| Retrieval latency p95 (ms) | 1.634 |
 
 ## Metrics — key_term_only (actual measured values)
 
@@ -42,8 +42,8 @@ Generated: 2026-12-29T10:15:19Z
 | Hit@1 | 0.6071 |
 | Answer faithfulness (top-1 context) | 0.6868 |
 | Answer faithfulness (top-5 context) | 0.9714 |
-| Retrieval latency mean (ms) | 0.407 |
-| Retrieval latency p95 (ms) | 0.975 |
+| Retrieval latency mean (ms) | 0.382 |
+| Retrieval latency p95 (ms) | 0.754 |
 
 ## Per-source results (full_question)
 

@@ -176,7 +176,9 @@ export function Navbar({ activeTab, onChangeTab }) {
               <AccountMenu onNavigate={onChangeTab} />
             ) : (
               <button
+                type="button"
                 onClick={() => openLogin()}
+                aria-label={t.signIn}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-[0_8px_20px_-8px_rgba(6,182,212,0.8)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(6,182,212,0.85)]"
               >
                 <User className="h-3.5 w-3.5" />

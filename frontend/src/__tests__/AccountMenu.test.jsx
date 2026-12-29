@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 
 const authJson = {
@@ -31,9 +31,14 @@ globalThis.fetch = vi.fn((url) => {
   });
 });
 
+// Each test must start as a fresh guest; login writes the session to localStorage.
+beforeEach(() => {
+  window.localStorage?.clear();
+});
+
 /** Open the login modal, fill it, and press submit inside the form. */
 async function signIn() {
-  fireEvent.click(screen.getAllByRole("button", { name: "Sign In" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
   const email = document.querySelector('input[type="email"]');
   const password = document.querySelector('input[type="password"]');
   expect(email).toBeTruthy();

@@ -1,15 +1,22 @@
-# EcoLens AI — Technical Report (Research and Engineering Gap-Closing Upgrade)
+# EcoLens AI — Technical Report (Research, Engineering, and CI Repair)
 
 Date: 2026-12-29
-Branch: `GRAMS`
-Base commit for this upgrade: `98280df` (uncommitted work on top of it)
+Branch: `main`
+Base commit: `2b87ddd` (CI repair changes are uncommitted)
 
 ## 1. Scope
 
-This upgrade audited the existing implementation, fixed verified security and
-reliability gaps, added evaluation evidence for the RAG and computer-vision
-paths, expanded automated tests and CI, and corrected documentation. Existing
-frontend design and working API modules were kept.
+This report covers the research and engineering upgrade delivered in commit
+`2b87ddd` and the focused CI repair made in this run. The upgrade fixed
+verified security and reliability gaps, added evaluation evidence for the RAG
+and computer-vision paths, expanded automated tests and CI, and corrected
+documentation. The CI repair fixed a failing frontend test and an accessibility
+gap in the guest Sign In button. Existing frontend design and working API
+modules were kept.
+
+Only checks run in this session are reported as verification results in
+Sections 3 and 5. The earlier CV baseline was not retrained or re-evaluated in
+this run, so it is referenced only by artifact path in Section 4.
 
 ## 2. Audit findings and implemented fixes
 
@@ -22,14 +29,20 @@ frontend design and working API modules were kept.
 | 5 | JWT had no issuer/audience claims and fixed TTL | HS256 JWT now requires `iss=ecolens-ai`, `aud=ecolens-ai-web`, `iat`, `jti`, `exp`, and `tv`; expired, wrong-secret, wrong-alg, missing-claim and tampered tokens are rejected; `JWT_TTL_HOURS` configurable | `test_jwt_claims_and_tamper_rejection` |
 | 6 | Production MongoDB connection failure silently fell back to an empty memory store | `DatabaseUnavailableError`, `mode="unavailable"` in production when configured Mongo fails, guards on repository methods, JSON `503 DATABASE_UNAVAILABLE` handler, `/health/ready` reports `db: false` | `test_production_mongo_failure_marks_db_unavailable`, `test_development_mongo_failure_falls_back_to_memory`, `test_api_returns_503_when_database_unavailable`, `test_classification_returns_503_during_database_outage` |
 | 7 | README listed stale deployment URLs, wrong auth stack, wrong chunk count, missing `monitoring/` files, and claimed automatic deploy | README and docs updated to live URLs (`ecolensai-coral.vercel.app`, `ecolens-ai-backend.onrender.com`), actual stack, 52 chunks, manual deploy, accurate DB table; `monitoring/prometheus.yml` and Grafana dashboard JSON added | Documentation review |
-| 8 | No measured CV baseline; evaluation included warm-up in latency | TACO-derived dataset builder, CPU YOLO11n baseline trained and evaluated, warm-up added to `ml.evaluate`, markdown report writer added | `test_ml_metrics.py` (existing), measured run in Section 4 |
-| 9 | RAG benchmark questions contained title/section hints | Added `key_term_only` scenario without hints alongside `full_question` | `eval/evaluate_rag.py` measured run in Section 3 |
+| 8 | No measured CV baseline; evaluation included warm-up in latency | Earlier upgrade added a TACO-derived dataset builder, CPU YOLO11n baseline, warm-up in `ml.evaluate`, and a markdown report writer | `test_ml_metrics.py` (existing); CV baseline not rerun in this session |
+| 9 | RAG benchmark questions contained title/section hints | Added `key_term_only` scenario without hints alongside `full_question` | Section 3 measured run |
 | 10 | Missing tests for several required areas | Added 22 backend tests covering auth hardening, proxy/limits, DB failure, classification rules, extended isolation, and RAG provenance | Backend suite 60 passed |
+| 11 | CI run #3 failed in `AccountMenu.test.jsx`: login stored in `localStorage` leaked from the first test into the next test on Node 20, so the second test started logged in and showed "Open account menu" with no "Sign In" button. Also, the guest Sign In button had no accessible name on narrow screens because its text label is hidden below the `sm` breakpoint | Test clears `localStorage` in `beforeEach` (guarded when storage is absent) and clicks the unique "Sign In" button. Guest Sign In button now has `type="button"` and `aria-label={t.signIn}`; no fake or hidden duplicate button was added | Frontend suite 11 passed on Node 26.5.0 and Node 20.19.0 |
 
-## 3. RAG evaluation (actual measured results)
+## 3. RAG evaluation (measured in this run)
 
-Command: `cd backend && python eval/evaluate_rag.py`
-Mode: `tfidf` (BM25 + TF-IDF; 52 chunks; 308 verified QA pairs; one Windows laptop).
+Command:
+`cd backend && EMBEDDING_MODE=tfidf MONGODB_URI="" GROQ_API_KEY="" python eval/evaluate_rag.py`
+
+Result: exit 0. Report generated at 2026-12-29T10:40:59Z in
+`reports/rag_eval_report.json` and `reports/rag_eval_report.md`.
+Mode: `tfidf` (BM25 + TF-IDF; 52 chunks; 308 verified QA pairs; one Windows
+laptop).
 
 | Metric | full_question | key_term_only |
 | :--- | ---: | ---: |
@@ -43,8 +56,8 @@ Mode: `tfidf` (BM25 + TF-IDF; 52 chunks; 308 verified QA pairs; one Windows lapt
 | Hit@1 | 0.9513 | 0.6071 |
 | Faithfulness (top-1 context) | 0.9630 | 0.6868 |
 | Faithfulness (top-5 context) | 1.0000 | 0.9714 |
-| Latency mean (ms) | 1.180 | 0.407 |
-| Latency p95 (ms) | 1.808 | 0.975 |
+| Latency mean (ms) | 1.135 | 0.382 |
+| Latency p95 (ms) | 1.634 | 0.754 |
 
 Interpretation: the retriever finds the answer-bearing chunk first in 95.1% of
 full questions, but only 60.7% when title and section hints are removed. This
@@ -52,76 +65,64 @@ shows a real dependency on question hints. Answer faithfulness is a lexical
 token-overlap proxy, not an LLM-judge score. Dense FAISS retrieval was not
 measured because `faiss` and `sentence-transformers` are not installed.
 
-## 4. Computer vision baseline (actual measured results)
+## 4. Computer vision baseline (not rerun in this session)
 
-Dataset: TACO subset built by `backend/ml/taco_dataset.py` with seed 42.
-97 images downloaded, split 68 train / 15 validation / 14 test, leakage check
-passed, 5 EcoLens classes mapped from TACO categories. Dataset manifest:
-`reports/cv_dataset_manifest.json`.
+The earlier CV baseline was not retrained or re-evaluated during this CI
+repair. Its stored artifacts remain in `reports/cv_baseline_report.md`,
+`reports/cv_baseline_eval.json`, and `reports/cv_dataset_manifest.json`. Those
+numbers are not presented as verification evidence for this run. The earlier
+baseline used a small TACO subset (97 images) and CPU training, so it remains a
+weak baseline, not a production accuracy claim for the live Roboflow + VLM
+pipeline.
 
-Model: `yolo11n.pt`, detection, 8 epochs, `imgsz=320`, batch 16, CPU.
-Trained with `python -m ml.train --data data/taco_baseline/split --config
-ml/config.baseline.json --output-dir runs/ecolens`. Evaluated at conf 0.25 on
-the 14 test images (41 ground-truth boxes), warm latency.
-
-| Metric | Value |
-| :--- | ---: |
-| Precision | 0.1157 |
-| Recall | 0.3415 |
-| F1 | 0.1728 |
-| mAP@0.5 | 0.0589 |
-| mAP@0.5:0.95 | 0.0462 |
-| TP / FP / FN | 14 / 107 / 27 |
-| Latency mean / median | 118.5 ms / 105.3 ms |
-| Latency p95 / max | 162.3 ms / 293.1 ms |
-| Model size | 5,462,106 bytes |
-
-Class-wise results:
-
-| Class | GT boxes | Precision | Recall | F1 | AP50 |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| biodegradable | 2 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
-| recyclable | 19 | 0.1182 | 0.6842 | 0.2016 | 0.2789 |
-| hazardous | 3 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
-| electronic | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
-| residual | 16 | 0.0909 | 0.0625 | 0.0741 | 0.0156 |
-
-Interpretation: the baseline is weak and has many false positives. The training
-set is very small (68 images), the model ran for 8 epochs on CPU, and three
-classes have only 1–3 test boxes. `recyclable` is the only class with usable
-recall (0.6842). These numbers are a reproducible baseline, not a production
-accuracy claim for the live Roboflow + VLM pipeline.
-
-## 5. Automated tests and build verification
+## 5. Verification in this run
 
 | Check | Command | Result |
 | :--- | :--- | :--- |
-| Backend tests | `cd backend && python -m pytest -q` | 60 passed |
-| Frontend tests | `cd frontend && npm test` | 11 passed |
-| Frontend production build | `cd frontend && npm run build` | passed |
-| Environment validation | `python backend/scripts/validate_env.py` | passed, `problems: []` |
-| RAG dataset check | `qa_dataset.json` | 308 / 308 pairs verified |
+| Backend tests | `cd backend && python -m pytest -q` | 60 passed in 13.24s, exit 0 |
+| Frontend tests (local Node 26.5.0) | `cd frontend && npm test -- --reporter=verbose` | 11 passed across 3 files, exit 0 |
+| Frontend tests (CI Node 20.19.0) | `cd frontend && /tmp/node20test/node-v20.19.0-win-x64/node.exe node_modules/vitest/vitest.mjs run --reporter=verbose` | 11 passed across 3 files, exit 0 |
+| Frontend production build | `cd frontend && npm run build` | passed with Vite 6.4.6, 2027 modules transformed, exit 0 |
+| Frontend production build (Node 20.19.0) | `cd frontend && /tmp/node20test/node-v20.19.0-win-x64/node.exe node_modules/vite/bin/vite.js build` | passed, exit 0 |
+| Environment validation | `python backend/scripts/validate_env.py` | exit 0, `problems: []` |
+| RAG dataset check | `cd backend && python -c "import json; d=json.load(open('eval/qa_dataset.json',encoding='utf-8')); assert d['total_pairs']>=200 and d['verified_pairs']==d['total_pairs']; print(d['total_pairs'],'pairs verified')"` | 308 pairs verified, exit 0 |
+| RAG evaluation | `cd backend && EMBEDDING_MODE=tfidf MONGODB_URI="" GROQ_API_KEY="" python eval/evaluate_rag.py` | exit 0, metrics in Section 3 |
 
-New test files:
-- `backend/tests/test_auth_hardening.py` (5 tests)
-- `backend/tests/test_rate_limit_proxy.py` (5 tests)
-- `backend/tests/test_db_failures.py` (5 tests)
-- `backend/tests/test_classification_rules.py` (5 tests)
-- `backend/tests/test_isolation_extended.py` (2 tests)
+The test logs also contain React `act(...)` warnings and a jsdom
+`window.scrollTo` not-implemented warning. These warnings did not fail any
+test.
 
 ## 6. CI
 
-`.github/workflows/ci.yml` runs on push to `GRAMS`/`main` and on pull requests:
-- Backend: install `requirements-render.txt` + `pytest` (now includes `redis`), run pytest, validate env config, check the 308 verified QA pairs, run the RAG evaluator.
-- Frontend: `npm ci`, `npm test`, `npm run build`.
+`.github/workflows/ci.yml` runs on push to `GRAMS`/`main` and on pull requests.
+No workflow file was changed in this repair.
+- Backend: installs `requirements-render.txt` + `pytest` (includes `redis`),
+  runs pytest, validates env config, checks the 308 verified QA pairs, and runs
+  the RAG evaluator. These steps passed locally in this run.
+- Frontend: `npm ci`, `npm test`, `npm run build`. GitHub Actions run #3 failed
+  here due to the `AccountMenu.test.jsx` storage leak described in Section 2.
+  The fixed frontend suite and build passed locally on Node 20.19.0 and Node
+  26.5.0.
 - No deploy job exists. Render and Vercel deploys are manual.
 
 ## 7. Remaining limitations and not verified here
 
-- **Redis path is tested with a fake client only.** No Redis server was available locally. Real Upstash/Render Redis was not tested.
-- **Production deployment not updated.** The live backend at Render still runs the previous code until manually deployed. The live frontend still serves the previous build.
-- **CV baseline is small and weak.** 97 images, 68 training images, 8 CPU epochs, three rare classes. A proper study needs a larger labelled test set, more epochs, and evaluation of the Roboflow + VLM pipeline on shared ground truth.
-- **TACO class mapping is approximate.** TACO has 60 litter categories with no direct EcoLens bins; mapping decisions are documented in `backend/ml/taco_dataset.py`.
-- **RAG evaluation is extractive and lexical.** Faithfulness is token overlap, not an LLM judge. Dense retrieval was not evaluated.
-- **Live AI endpoints** were not called in tests; LLM and Roboflow calls are mocked.
-- **No production load test** was repeated after the changes; the existing load report in `reports/load_test_report.md` predates this branch's security changes.
+- **CI result not observed on GitHub.** The fix was verified locally with the
+  same Node major version as CI (20.19.0), but no push was made, so a new GitHub
+  Actions run was not triggered or observed.
+- **Redis path is tested with a fake client only.** No Redis server was
+  available locally. Real Upstash/Render Redis was not tested.
+- **Production deployment not updated.** The live backend at Render and the
+  live frontend still run the previous code and build.
+- **CV baseline was not reproduced in this run.** Its stored results come from
+  an earlier small TACO subset (97 images, 68 training images, 8 CPU epochs).
+  The baseline has many false positives and is not a live-pipeline benchmark.
+- **TACO class mapping is approximate.** TACO has 60 litter categories with no
+  direct EcoLens bins; mapping decisions are documented in
+  `backend/ml/taco_dataset.py`.
+- **RAG evaluation is extractive and lexical.** Faithfulness is token overlap,
+  not an LLM judge. Dense retrieval was not evaluated.
+- **Live AI endpoints** were not called in tests; LLM and Roboflow calls are
+  mocked.
+- **No production load test** was repeated after the changes; the existing load
+  report in `reports/load_test_report.md` predates the security changes.
