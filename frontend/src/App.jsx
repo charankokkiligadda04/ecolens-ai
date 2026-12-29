@@ -15,6 +15,7 @@ import { ToolsPage } from "./pages/ToolsPage";
 function AppShell() {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("scan");
+  const [navSeq, setNavSeq] = useState(0);
   const [toolsSub, setToolsSub] = useState("guides");
   const [learnSub, setLearnSub] = useState("poster");
   const [lastResult, setLastResult] = useState(null);
@@ -38,6 +39,8 @@ function AppShell() {
 
   const handleNavigate = (tab, sub) => {
     setActiveTab(tab);
+    // Bump the key so tapping the current tab (for example Scan) still resets that page.
+    setNavSeq((n) => n + 1);
     if (tab === "tools" && sub) setToolsSub(sub);
     if (tab === "learn" && sub) setLearnSub(sub);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -47,10 +50,10 @@ function AppShell() {
     <div className="relative min-h-screen flex flex-col overflow-x-clip">
       <EcoBackdrop />
 
-      <Navbar activeTab={activeTab} onChangeTab={setActiveTab} />
+      <Navbar activeTab={activeTab} onChangeTab={handleNavigate} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-16 md:pt-8">
-        <div key={activeTab} className="page-transition">
+        <div key={`${activeTab}-${navSeq}`} className="page-transition">
           {activeTab === "scan" && (
             <ScanPage
               lastResult={lastResult}
