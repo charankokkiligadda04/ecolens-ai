@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.routers.auth import require_user
 from app.schemas import VoiceSpeakRequest
+from app.security import validate_audio_upload
 from app.services.voice_service import voice_service
 
 router = APIRouter(prefix="/api/voice", tags=["Voice Assistant"])
@@ -28,6 +29,9 @@ async def transcribe_voice(
             status_code=413,
             detail=f"Audio file is too large. Maximum allowed size is {settings.max_audio_mb} MB.",
         )
+    audio_error = validate_audio_upload(audio_bytes, file.content_type)
+    if audio_error:
+        raise HTTPException(status_code=400, detail=audio_error)
     return await run_in_threadpool(
         voice_service.transcribe,
         audio_bytes=audio_bytes,

@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.routers.auth import require_user, user_scope_id
+from app.security import sniff_image_mime
 from app.schemas import ClassificationResponse, TextClassifyRequest
 from app.services.waste_service import waste_service
 
@@ -38,7 +39,15 @@ async def classify_image(
             detail=f"Image is too large. Maximum allowed size is {settings.max_image_mb} MB.",
         )
 
-    mime = "image/jpeg" if content_type == "image/jpg" else content_type
+    # Trust the file signature over the declared content type.
+    sniffed = sniff_image_mime(image_bytes)
+    if sniffed is None:
+        raise HTTPException(
+            status_code=400,
+            detail="File content is not a valid JPG, PNG, or WebP image.",
+        )
+    mime = sniffed
+    # Run the blocking AI call in the threadpool so other users are served concurrently.
     return await run_in_threadpool(
         waste_service.classify_image,
         image_bytes=image_bytes,

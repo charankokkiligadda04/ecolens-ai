@@ -17,6 +17,13 @@ __pycache__/
 # FAISS & generated caches
 backend/data/*.bin
 backend/data/chunks.json
+backend/data/taco_baseline/
+backend/data/.cache/
+backend/runs/
+runs/
+.tmp_taco/
+# pytest / coverage caches
+.pytest_cache/
 
 # Node / Frontend
 node_modules/

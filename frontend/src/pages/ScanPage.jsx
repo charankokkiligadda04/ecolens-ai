@@ -168,7 +168,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
     <div className="space-y-9">
       {/* Editorial Hero Header */}
       <section className="mx-auto max-w-3xl pt-4 text-center animate-fade-up">
-        <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/90 bg-white/85 px-4 py-1.5 text-xs font-bold text-emerald-800 shadow-sm backdrop-blur">
+        <span className="tech-chip !rounded-full !px-4 !py-1.5 !text-xs !normal-case !tracking-normal border-emerald-200/90 bg-white/85 !text-emerald-800 shadow-sm backdrop-blur">
           <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
           {t.heroBadge}
         </span>
@@ -194,7 +194,7 @@ export function ScanPage({ onAskChat, onNavigate, lastResult, onResultChange }) 
       </section>
 
       {/* Elevated Main Scan Studio Card */}
-      <section className="eco-card relative mx-auto max-w-3xl overflow-hidden p-4 sm:p-7">
+      <section className="eco-card tech-frame relative mx-auto max-w-3xl overflow-hidden p-4 sm:p-7">
         {/* Soft corner glow accent */}
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-emerald-400/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-teal-400/15 blur-3xl" />

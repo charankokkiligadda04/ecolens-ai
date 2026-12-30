@@ -1,3 +1,13 @@
+---
+title: Paper & Cardboard Recycling Guide
+source_id: materials_paper
+organization: EcoLens AI (curated from standard paper recycling guidance)
+url: https://www.epa.gov/recycle/paper-cardboard
+verified: true
+updated: 2026-01-15
+country: India
+tags: paper, cardboard, pizza box, recyclable, contamination
+---
 # Paper & Cardboard Recycling Guide
 
 ## What Is Recyclable (Blue Bin — Clean & Dry Only)

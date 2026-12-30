@@ -190,7 +190,7 @@ class LLMService:
         return status == 429 or "rate_limit" in msg or "429" in msg
 
     def _fallback_models(self, primary_model: str) -> list[str]:
-        candidates = [primary_model, "openai/gpt-oss-120b", settings.groq_vision_model]
+        candidates = [primary_model, settings.groq_vision_model, "openai/gpt-oss-20b"]
         seen: list[str] = []
         for m in candidates:
             if m and m not in seen:
@@ -336,12 +336,21 @@ class LLMService:
             )
         if not attempts:
             return None
+        from app.services.resilience import get_circuit_breaker
+
         last_exc: Exception | None = None
         for label, fn in attempts:
+            breaker = get_circuit_breaker(f"llm:{label.split(':')[0]}", failure_threshold=5, recovery_timeout=30.0)
+            if not breaker.allow():
+                logger.warning("Fallback provider '%s' skipped (circuit open).", label)
+                continue
             try:
                 logger.warning("Failing over to free provider '%s'.", label)
-                return fn()
+                result = fn()
+                breaker.record_success()
+                return result
             except Exception as exc:
+                breaker.record_failure()
                 last_exc = exc
                 logger.warning("Fallback provider '%s' failed: %s", label, exc)
                 continue

@@ -20,6 +20,28 @@ import { MaterialIcon } from "../components/MaterialIcons";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
+// The AI can return a nested object where the UI expects text. Turn any value into safe text.
+function asText(value, seen = new Set()) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value !== "object") return String(value);
+  if (seen.has(value)) return "";
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.map((v) => asText(v, seen)).filter(Boolean).join(", ");
+  }
+  if (value.problem || value.fix) {
+    return [value.problem && asText(value.problem, seen), value.fix && asText(value.fix, seen)]
+      .filter(Boolean)
+      .join(" — ");
+  }
+  return Object.values(value)
+    .map((v) => asText(v, seen))
+    .filter(Boolean)
+    .join(" — ");
+}
+
 export function ToolsPage({ initialSub = "guides" }) {
   const { language, t } = useLanguage();
   const [sub, setSub] = useState(initialSub);
@@ -334,16 +356,16 @@ function CompostSection({ language, t }) {
       {data && (
         <div className="eco-card animate-fade-up space-y-5 p-6">
           <div>
-            <h3 className="text-xl font-extrabold text-emerald-950">{data.title}</h3>
+            <h3 className="text-xl font-extrabold text-emerald-950">{asText(data.title)}</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               <span className="eco-pill bg-emerald-50 text-emerald-800">
-                {t.methodLabel} {data.recommended_method}
+                {t.methodLabel} {asText(data.recommended_method)}
               </span>
               <span className="eco-pill bg-sky-50 text-sky-800">
-                {t.readyInLabel} {data.estimated_days}
+                {t.readyInLabel} {asText(data.estimated_days)}
               </span>
               <span className="eco-pill bg-amber-50 text-amber-800">
-                {t.ratioLabel} {data.greens_browns_ratio}
+                {t.ratioLabel} {asText(data.greens_browns_ratio)}
               </span>
             </div>
           </div>
@@ -357,7 +379,7 @@ function CompostSection({ language, t }) {
                 {(data.steps || []).map((st, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="font-bold text-emerald-700">{i + 1}.</span>
-                    <span>{st}</span>
+                    <span>{asText(st)}</span>
                   </li>
                 ))}
               </ol>
@@ -369,7 +391,7 @@ function CompostSection({ language, t }) {
                 </h4>
                 <ul className="space-y-1 text-xs text-rose-900">
                   {(data.avoid_items || []).map((a, i) => (
-                    <li key={i}>• {a}</li>
+                    <li key={i}>• {asText(a)}</li>
                   ))}
                 </ul>
               </div>
@@ -379,11 +401,16 @@ function CompostSection({ language, t }) {
                     {t.troubleshooting}
                   </h4>
                   <div className="space-y-1.5 text-xs text-amber-950">
-                    {data.troubleshooting.map((tr, i) => (
-                      <p key={i}>
-                        <strong>{tr.problem}:</strong> {tr.fix}
-                      </p>
-                    ))}
+                    {data.troubleshooting.map((tr, i) => {
+                      const isObj = tr && typeof tr === "object";
+                      const problem = asText(isObj ? (tr.problem ?? tr.issue ?? tr.name ?? tr) : tr);
+                      const fix = asText(isObj ? (tr.fix ?? tr.solution ?? tr.action ?? "") : "");
+                      return (
+                        <p key={i}>
+                          <strong>{problem}:</strong> {fix}
+                        </p>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -483,16 +510,16 @@ function ReuseSection({ language, t }) {
                       <Recycle className="h-4 w-4" />
                     </span>
                     <span className="eco-pill bg-emerald-50 text-emerald-800 capitalize">
-                      {idea.difficulty}
+                      {asText(idea.difficulty)}
                     </span>
                   </div>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                    {idea.time_needed}
+                    {asText(idea.time_needed)}
                   </span>
                 </div>
-                <h3 className="mt-3 text-lg font-extrabold text-slate-900">{idea.title}</h3>
+                <h3 className="mt-3 text-lg font-extrabold text-slate-900">{asText(idea.title)}</h3>
                 <p className="mt-1.5 rounded-xl bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                  <strong className="text-slate-800">{t.needLabel}</strong> {(idea.materials_needed || []).join(", ")}
+                  <strong className="text-slate-800">{t.needLabel}</strong> {asText(idea.materials_needed)}
                 </p>
                 <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
                   {(idea.steps || []).map((st, i) => (
@@ -500,14 +527,14 @@ function ReuseSection({ language, t }) {
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-[10px] font-bold text-emerald-800">
                         {i + 1}
                       </span>
-                      <span className="leading-snug">{st}</span>
+                      <span className="leading-snug">{asText(st)}</span>
                     </li>
                   ))}
                 </ol>
               </div>
               {idea.impact_note && (
                 <p className="mt-4 rounded-xl border border-emerald-200/70 bg-emerald-50/75 px-3 py-2 text-xs font-medium text-emerald-950">
-                  🌱 {idea.impact_note}
+                  🌱 {asText(idea.impact_note)}
                 </p>
               )}
             </article>
@@ -636,7 +663,7 @@ function PlanSection({ language, t }) {
       {planRes && (
         <div className="eco-card animate-fade-up space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xl font-extrabold text-emerald-950">{planRes.title}</h3>
+            <h3 className="text-xl font-extrabold text-emerald-950">{asText(planRes.title)}</h3>
             {planRes.estimated_diversion_target && (
               <span className="eco-pill bg-emerald-100 text-emerald-900">
                 {t.targetLabel} {planRes.estimated_diversion_target}
@@ -659,13 +686,13 @@ function PlanSection({ language, t }) {
                         <BinIcon className="h-4.5 w-4.5 h-[18px] w-[18px]" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-slate-900">{b.bin}</p>
+                        <p className="truncate text-sm font-extrabold text-slate-900">{asText(b.bin)}</p>
                         <p className={`text-[11px] font-semibold capitalize ${vis.text}`}>
-                          {b.location}
+                          {asText(b.location)}
                         </p>
                       </div>
                     </div>
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600">{b.what_goes_in}</p>
+                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600">{asText(b.what_goes_in)}</p>
                   </div>
                 </div>
               );
@@ -678,7 +705,7 @@ function PlanSection({ language, t }) {
                 {(planRes.daily_routine || []).map((r, i) => (
                   <li key={i} className="flex gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    {r}
+                    {asText(r)}
                   </li>
                 ))}
               </ul>
@@ -690,7 +717,7 @@ function PlanSection({ language, t }) {
                   (r, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" />
-                      {r}
+                      {asText(r)}
                     </li>
                   )
                 )}

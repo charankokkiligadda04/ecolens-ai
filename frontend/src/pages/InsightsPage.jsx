@@ -25,10 +25,12 @@ import { api } from "../api/client";
 import { CategoryBadge } from "../components/CategoryBadge";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useTheme } from "../context/ThemeContext";
 import { CATEGORY_STYLES, formatRelativeDate } from "../utils/imageAndMeta";
 
 export function InsightsPage({ onAskChat }) {
   const { language, t } = useLanguage();
+  const { isDark } = useTheme();
   const { isAuthenticated, openLogin, openSignup } = useAuth();
   const [period, setPeriod] = useState("weekly");
   const [summary, setSummary] = useState(null);
@@ -194,9 +196,12 @@ export function InsightsPage({ onAskChat }) {
                     <Tooltip
                       contentStyle={{
                         borderRadius: "14px",
-                        border: "1px solid #e2e8f0",
+                        border: `1px solid ${isDark ? "#334155" : "#e2e8f0"}`,
+                        backgroundColor: isDark ? "#0f172a" : "#ffffff",
+                        color: isDark ? "#e2e8f0" : "#0f172a",
                         boxShadow: "0 10px 25px -10px rgba(0,0,0,0.12)",
                       }}
+                      itemStyle={{ color: isDark ? "#e2e8f0" : "#0f172a" }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -224,10 +229,27 @@ export function InsightsPage({ onAskChat }) {
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={summary.timeline}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#334155" : "#e2e8f0"} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" }}
+                    stroke={isDark ? "#475569" : "#cbd5e1"}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" }}
+                    stroke={isDark ? "#475569" : "#cbd5e1"}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: "14px",
+                      border: `1px solid ${isDark ? "#334155" : "#e2e8f0"}`,
+                      backgroundColor: isDark ? "#0f172a" : "#ffffff",
+                      color: isDark ? "#e2e8f0" : "#0f172a",
+                    }}
+                    labelStyle={{ color: isDark ? "#94a3b8" : "#64748b" }}
+                    itemStyle={{ color: isDark ? "#e2e8f0" : "#0f172a" }}
+                  />
                   <Area
                     type="monotone"
                     dataKey="count"

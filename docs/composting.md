@@ -1,3 +1,13 @@
+---
+title: Home Composting Guide (Apartment, Balcony, Terrace & Garden)
+source_id: composting
+organization: EcoLens AI (curated from CPWD/MoHUA composting guidance and standard aerobic composting practice)
+url: https://swachhbharatmission.ddws.gov.in/
+verified: true
+updated: 2026-01-15
+country: India
+tags: composting, organic, greens, browns, balcony, terrace, garden
+---
 # Home Composting Guide (Apartment, Balcony, Terrace & Garden)
 
 ## The Golden Formula: Greens + Browns + Air + Moisture

@@ -98,13 +98,19 @@ class ChatService:
             )
 
         rag_query = f"{linked_item_name or ''} {message}".strip()
-        chunks = rag_service.search(rag_query)
+        chunks = rag_service.search(rag_query, language=lang)
         rag_sources = [
             RAGSource(
                 source=c["source"],
                 section=c["section"],
                 score=float(c["score"]),
                 excerpt=c["excerpt"],
+                chunk_id=c.get("chunk_id"),
+                title=c.get("title"),
+                source_url=c.get("url"),
+                organization=c.get("organization"),
+                verified=bool(c.get("verified")),
+                updated=c.get("updated"),
             )
             for c in chunks
         ]

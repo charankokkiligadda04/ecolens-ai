@@ -1,0 +1,216 @@
+{
+  "generated_at": "2026-12-29T10:15:16Z",
+  "model": "runs/detect/runs/ecolens/run-20261229-101123/weights/best.pt",
+  "model_size_bytes": 5462106,
+  "images": 14,
+  "latency": {
+    "count": 14,
+    "mean_ms": 118.498,
+    "median_ms": 105.288,
+    "p95_ms": 162.348,
+    "max_ms": 293.141
+  },
+  "metrics": {
+    "images_evaluated": 14,
+    "predictions": 121,
+    "ground_truths": 41,
+    "conf_threshold": 0.25,
+    "precision": 0.1157,
+    "recall": 0.3415,
+    "f1": 0.1728,
+    "mAP50": 0.0589,
+    "mAP50_95": 0.0462,
+    "per_class": {
+      "biodegradable": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.0,
+        "gt_count": 2
+      },
+      "recyclable": {
+        "precision": 0.1182,
+        "recall": 0.6842,
+        "f1": 0.2016,
+        "ap50": 0.2789,
+        "gt_count": 19
+      },
+      "hazardous": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.0,
+        "gt_count": 3
+      },
+      "electronic": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "ap50": 0.0,
+        "gt_count": 1
+      },
+      "residual": {
+        "precision": 0.0909,
+        "recall": 0.0625,
+        "f1": 0.0741,
+        "ap50": 0.0156,
+        "gt_count": 16
+      }
+    },
+    "ap_by_iou": {
+      "0.50": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2789,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.55": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2789,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.60": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2789,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.65": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2789,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.70": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2789,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.75": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2288,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.80": {
+        "biodegradable": 0.0,
+        "recyclable": 0.2288,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.85": {
+        "biodegradable": 0.0,
+        "recyclable": 0.1679,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.90": {
+        "biodegradable": 0.0,
+        "recyclable": 0.1477,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0156
+      },
+      "0.95": {
+        "biodegradable": 0.0,
+        "recyclable": 0.0,
+        "hazardous": 0.0,
+        "electronic": 0.0,
+        "residual": 0.0
+      }
+    },
+    "confusion_matrix": {
+      "background->biodegradable": 2,
+      "background->electronic": 1,
+      "background->hazardous": 3,
+      "background->recyclable": 6,
+      "background->residual": 15,
+      "recyclable->background": 97,
+      "recyclable->recyclable": 13,
+      "residual->background": 10,
+      "residual->residual": 1
+    },
+    "tp": 14,
+    "fp": 107,
+    "fn": 27
+  },
+  "experiment": {
+    "created_at": "2026-12-29T10:11:08Z",
+    "git_commit": "98280df20c73bdf42b66f98d5ddbfb0a084053ab",
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "config": {
+      "model": "yolo11n.pt",
+      "task": "detect",
+      "epochs": 8,
+      "imgsz": 320,
+      "batch": 16,
+      "lr0": 0.01,
+      "lrf": 0.01,
+      "momentum": 0.937,
+      "weight_decay": 0.0005,
+      "warmup_epochs": 2,
+      "seed": 42,
+      "patience": 50,
+      "workers": 0,
+      "augment": {
+        "hsv_h": 0.015,
+        "hsv_s": 0.7,
+        "hsv_v": 0.4,
+        "fliplr": 0.5,
+        "mosaic": 1.0,
+        "mixup": 0.0
+      },
+      "classes": [
+        "biodegradable",
+        "recyclable",
+        "hazardous",
+        "electronic",
+        "residual"
+      ]
+    },
+    "dataset_validation": {
+      "valid": true,
+      "images": 97,
+      "labels": 97,
+      "empty_labels": 0,
+      "malformed_lines": 0,
+      "out_of_range": 0,
+      "invalid_class": 0,
+      "class_counts": {
+        "0": 8,
+        "1": 155,
+        "2": 10,
+        "3": 2,
+        "4": 193
+      },
+      "duplicate_image_groups": 97,
+      "near_duplicate_images": 0,
+      "issues": [],
+      "issue_count": 0,
+      "warnings": [
+        "Class imbalance ratio is 96.5; consider more data or weighting."
+      ]
+    },
+    "ultralytics_version": "8.4.265",
+    "status": "trained",
+    "save_dir": "C:\\ecolens-ai\\backend\\runs\\detect\\runs\\ecolens\\run-20261229-101123",
+    "metrics": {
+      "metrics/precision(B)": 0.45077245866182647,
+      "metrics/recall(B)": 0.23156444646417418,
+      "metrics/mAP50(B)": 0.09697277548294869,
+      "metrics/mAP50-95(B)": 0.048720358475546406,
+      "fitness": 0.048720358475546406
+    }
+  }
+}

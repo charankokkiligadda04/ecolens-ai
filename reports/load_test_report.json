@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-29T09:33:16Z",
+  "base_url": "http://127.0.0.1:8011",
+  "notes": "Local run against an in-memory database with AI keys disabled. Results apply to this machine only.",
+  "scenarios": [
+    {
+      "endpoint": "GET /health",
+      "concurrency": 10,
+      "requests": 120,
+      "ok": 120,
+      "error_count": 0,
+      "success_rate": 1.0,
+      "rps": 63.88,
+      "duration_s": 1.879,
+      "latency_ms": {
+        "mean": 83.86,
+        "median": 82.58,
+        "p95": 125.56,
+        "max": 163.76
+      }
+    },
+    {
+      "endpoint": "GET /api/guides",
+      "concurrency": 10,
+      "requests": 120,
+      "ok": 120,
+      "error_count": 0,
+      "success_rate": 1.0,
+      "rps": 90.42,
+      "duration_s": 1.327,
+      "latency_ms": {
+        "mean": 104.42,
+        "median": 101.56,
+        "p95": 153.42,
+        "max": 175.86
+      }
+    },
+    {
+      "endpoint": "GET /api/guides/plastic",
+      "concurrency": 10,
+      "requests": 120,
+      "ok": 120,
+      "error_count": 0,
+      "success_rate": 1.0,
+      "rps": 90.62,
+      "duration_s": 1.324,
+      "latency_ms": {
+        "mean": 104.77,
+        "median": 104.71,
+        "p95": 123.21,
+        "max": 131.54
+      }
+    },
+    {
+      "endpoint": "POST /api/visit",
+      "concurrency": 10,
+      "requests": 120,
+      "ok": 120,
+      "error_count": 0,
+      "success_rate": 1.0,
+      "rps": 118.05,
+      "duration_s": 1.017,
+      "latency_ms": {
+        "mean": 79.51,
+        "median": 80.84,
+        "p95": 103.78,
+        "max": 174.99
+      }
+    }
+  ]
+}

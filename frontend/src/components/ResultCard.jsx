@@ -662,6 +662,21 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
 
   return (
     <div className="space-y-5">
+      {(result.quality_warnings || []).length > 0 && (
+        <div
+          role="status"
+          className="eco-card mx-auto max-w-3xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900"
+        >
+          <p className="font-extrabold uppercase tracking-wider text-amber-700">
+            {t.qualityNote || "Photo quality note"}
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {result.quality_warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {result.input_type === "image" && result.items.length >= 1 && (
         <VisualWasteMap
           items={result.items}
@@ -709,6 +724,14 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
                           ⚡ {t.eWastePill}
                         </span>
                       )}
+                      {item.confidence_level && (
+                        <span
+                          className="eco-pill border border-slate-200 bg-white text-slate-600 capitalize"
+                          title={`Model confidence level: ${item.confidence_level}. Uncertainty: ${Math.round((item.uncertainty ?? 1 - item.confidence) * 100)}%.`}
+                        >
+                          {item.confidence_level} confidence
+                        </span>
+                      )}
                     </div>
                     <h3 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">
                       {item.item_name}
@@ -738,6 +761,17 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
                     </p>
                     <p className="mt-0.5 text-sm leading-relaxed">{item.safety_warning}</p>
                   </div>
+                </div>
+              )}
+
+              {/* Uncertainty review prompt */}
+              {item.is_uncertain && (
+                <div
+                  role="status"
+                  className="mb-4 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs font-medium text-amber-900"
+                >
+                  {t.lowConfidenceReview ||
+                    "Low confidence: please check this item and the bin label before disposal."}
                 </div>
               )}
 
@@ -806,7 +840,7 @@ export function ResultCard({ result, previewUrl, onAskChat }) {
                     {(result.rag_sources || []).slice(0, 3).map((src, sIdx) => (
                       <span
                         key={sIdx}
-                        title={src.excerpt}
+                        title={src.source_url ? `${src.excerpt}\nSource: ${src.organization || src.title || src.source} (${src.source_url})` : src.excerpt}
                         className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
                       >
                         <BookOpen className="h-3 w-3 text-emerald-600" />

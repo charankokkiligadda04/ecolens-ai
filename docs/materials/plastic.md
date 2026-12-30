@@ -1,3 +1,13 @@
+---
+title: Plastic Waste & Recycling Guide (Resin Codes 1-7)
+source_id: materials_plastic
+organization: EcoLens AI (curated from CPCB plastic waste guidance and resin identification codes)
+url: https://cpcb.nic.in/
+verified: true
+updated: 2026-01-15
+country: India
+tags: plastic, resin codes, pet, hdpe, recyclable, residual
+---
 # Plastic Waste & Recycling Guide (Resin Codes 1–7)
 
 ## Understanding Plastic Resin Identification Codes

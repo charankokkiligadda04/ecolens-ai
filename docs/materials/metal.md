@@ -1,3 +1,13 @@
+---
+title: Metal Waste & Recycling Guide
+source_id: materials_metal
+organization: EcoLens AI (curated from standard metal recycling guidance)
+url: https://www.epa.gov/recycle
+verified: true
+updated: 2026-01-15
+country: India
+tags: metal, aluminium, tin, foil, cans, recyclable
+---
 # Metal Waste & Recycling Guide
 
 ## Why Metal Recycling Is Powerful

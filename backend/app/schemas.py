@@ -22,6 +22,12 @@ class RAGSource(BaseModel):
     section: str
     score: float
     excerpt: str
+    chunk_id: str | None = None
+    title: str | None = None
+    source_url: str | None = None
+    organization: str | None = None
+    verified: bool = False
+    updated: str | None = None
 
 
 class ClassifiedItem(BaseModel):
@@ -43,6 +49,10 @@ class ClassifiedItem(BaseModel):
     polygon: list[list[float]] | None = None
     material_group: str | None = None
     visual_type: str | None = None
+    confidence_level: str | None = None
+    uncertainty: float | None = None
+    is_uncertain: bool = False
+    is_unknown: bool = False
 
 
 class ClassificationResponse(BaseModel):
@@ -55,6 +65,8 @@ class ClassificationResponse(BaseModel):
     items: list[ClassifiedItem]
     rag_sources: list[RAGSource] = Field(default_factory=list)
     ai_model: str | None = None
+    image_quality: dict[str, Any] | None = None
+    quality_warnings: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -160,6 +172,20 @@ class SignupRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(min_length=5, max_length=160)
     password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=160)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=256)
+    new_password: str = Field(min_length=6, max_length=128)
 
 
 class UserInfo(BaseModel):

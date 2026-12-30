@@ -1,0 +1,30 @@
+{
+  "model": "yolo11n.pt",
+  "task": "detect",
+  "epochs": 8,
+  "imgsz": 320,
+  "batch": 16,
+  "lr0": 0.01,
+  "lrf": 0.01,
+  "momentum": 0.937,
+  "weight_decay": 0.0005,
+  "warmup_epochs": 2,
+  "seed": 42,
+  "patience": 50,
+  "workers": 0,
+  "augment": {
+    "hsv_h": 0.015,
+    "hsv_s": 0.7,
+    "hsv_v": 0.4,
+    "fliplr": 0.5,
+    "mosaic": 1.0,
+    "mixup": 0.0
+  },
+  "classes": [
+    "biodegradable",
+    "recyclable",
+    "hazardous",
+    "electronic",
+    "residual"
+  ]
+}

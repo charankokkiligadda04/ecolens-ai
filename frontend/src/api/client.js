@@ -154,6 +154,13 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
+  changePassword: ({ current_password, new_password }) =>
+    request("/api/auth/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+
   me: (token) =>
     request("/api/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
